@@ -199,6 +199,17 @@ header.top .brand img{width:34px;height:34px}
 .menuitem .ic,.ht .ic{line-height:0}
 @media (max-width:899px){main{padding-bottom:164px}main h2.font-display,.deskonly{display:none!important}main .row.between>h2.font-display:first-child+*{margin-left:auto}}
 @media (min-width:900px){header.top,.fab{display:none!important}#toast{left:auto;right:24px;transform:none;bottom:24px;max-width:420px}#toast.attop{top:16px;bottom:auto}.overlay.bs{align-items:center}.sheet.asheet{border-radius:20px;max-width:440px;padding-bottom:18px}.grab{display:none}.card.list{max-width:860px}}
+#gate{position:fixed;inset:0;z-index:80;background:var(--surface);overflow-y:auto;display:flex;align-items:center;justify-content:center;padding:max(24px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom))}
+body.gated #app{visibility:hidden}
+#gate .gbox{width:100%;max-width:380px;text-align:center;animation:slideUp .25s cubic-bezier(.2,.8,.2,1)}
+#gate .glogo{width:84px;height:84px;border-radius:20px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+#gate .gt{font-size:32px;margin:12px 0 2px;color:var(--ink)}#gate .gt span{color:var(--gold)}
+#gate form{text-align:left;margin-top:10px}
+#gate .gsub{color:var(--muted);font-size:14px;line-height:1.5;text-align:center;margin:0 0 4px}
+#gate .gmsg{min-height:20px;font-size:14px;line-height:1.45;color:var(--danger);margin:12px 0}#gate .gmsg.ok{color:var(--ok)}
+#gate .gbtn{width:100%;min-height:48px;font-size:16px}
+#gate .glink{display:block;background:none;border:0;color:var(--gold);font-size:15px;font-weight:600;padding:12px;width:100%;min-height:44px;margin-top:4px;cursor:pointer}
+.syst{font-weight:500}.syst.ok{color:var(--ok)}.syst.warn{color:#9a6b12}.syst.bad{color:var(--danger)}
 </style>
 </head>
 <body>
@@ -238,13 +249,18 @@ const openDB=()=>new Promise((res,rej)=>{const r=indexedDB.open('miha-hair-style
   r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const tx=(store,mode,fn)=>new Promise((res,rej)=>{const t=DB.transaction(store,mode);let out;out=fn(t.objectStore(store));t.oncomplete=()=>res(out&&'result' in out?out.result:undefined);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)});
 const getAll=s=>tx(s,'readonly',o=>o.getAll());
-const putRec=r=>tx('records','readwrite',o=>o.put(r));
-const delRec=id=>tx('records','readwrite',o=>o.delete(id));
-const putPhoto=p=>tx('photos','readwrite',o=>o.put(p));
+// raw* = write without marking for the online copy (used when applying what came from the server)
+const rawPutRec=r=>tx('records','readwrite',o=>o.put(r));
+const rawDelRec=id=>tx('records','readwrite',o=>o.delete(id));
+const rawPutPhoto=p=>tx('photos','readwrite',o=>o.put(p));
+const rawSetMeta=(k,v)=>tx('meta','readwrite',o=>o.put({k,v}));
+const putRec=r=>rawPutRec(r).then(x=>{syMark('r:'+r.id);return x});
+const delRec=id=>rawDelRec(id).then(x=>{syMark('r:'+id);return x});
+const putPhoto=p=>rawPutPhoto(p).then(x=>{syMark('p:'+p.id);return x});
 const getPhoto=id=>tx('photos','readonly',o=>o.get(id));
-const delPhoto=id=>tx('photos','readwrite',o=>o.delete(id));
+const delPhoto=id=>tx('photos','readwrite',o=>o.delete(id)).then(x=>{syMark('p:'+id);return x});
 const getMeta=k=>tx('meta','readonly',o=>o.get(k)).then(r=>r&&r.v);
-const setMeta=(k,v)=>tx('meta','readwrite',o=>o.put({k,v}));
+const setMeta=(k,v)=>rawSetMeta(k,v).then(x=>{if(SETTING_KEYS.includes(k))syMark('s:'+k);return x});
 
 const COLS={client:'clients',lead:'leads',appointment:'appointments',product:'products',usage:'usages',sale:'sales',picture:'pictures',shopping:'shopping',bill:'bills',invitem:'invitems',invbuy:'invbuys',invlog:'invlogs'};
 let data={},CACHE={};
@@ -601,7 +617,7 @@ V.reminders=()=>{const s=stats(),nw=upcomingList(7);
 V.backup=()=>{const total=Object.values(data).reduce((a,b)=>a+b.length,0);const lb=S.lastBackup?new Date(S.lastBackup).toLocaleString():'Never';
  const sto=S.storage?`${(S.storage.usage/1048576).toFixed(1)} MB used`:'';
  return `<div class="col"><h2 class="font-display">Backup &amp; Restore</h2>
- <div class="card"><div class="eyebrow">Your data</div><div class="font-display" style="font-size:30px">${total} records · ${S.photoCount??'…'} photos</div><div class="muted sm">Last backup: ${lb}${sto?' · '+sto:''}</div><p class="muted sm">Everything lives only on this device. Export a backup file regularly and keep it on Google Drive, WhatsApp to yourself, or your computer.</p></div>
+ <div class="card"><div class="eyebrow">Your data</div><div class="font-display" style="font-size:30px">${total} records · ${S.photoCount??'…'} photos</div><div class="muted sm">Last backup: ${lb}${sto?' · '+sto:''}</div><p class="muted sm">Everything is on this phone and copied to your private online account whenever there is internet (Settings → Online copy). A backup file is an extra copy you keep yourself — save one now and then on your computer or iCloud.</p></div>
  <div class="grid wide2">
  <div class="card"><h3 class="font-display" style="margin-top:0">Export</h3><p class="sm muted">One file with all clients, leads, appointments, money, bills <b>and all photos</b>.</p><div class="row wrap"><button class="btn-gold" data-act="export" ${S.busy?'disabled':''}><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/></svg> Save backup file</button><button class="btn-dark" data-act="share" ${S.busy?'disabled':''}>Share…</button></div></div>
  <div class="card"><h3 class="font-display" style="margin-top:0">Import</h3><p class="sm muted">Use this on the new phone or on the PC. Choose the backup file you exported.</p><label class="label" style="margin-top:0">Mode</label><select class="field" id="impMode"><option value="replace">Replace everything on this device</option><option value="merge">Merge — add what is missing, keep the rest</option></select><div style="margin-top:12px"><button class="btn-gold" data-act="import" ${S.busy?'disabled':''}><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></svg> Choose backup file…</button></div></div></div>
@@ -615,8 +631,9 @@ V.settings=()=>{const lnk=(v,i,l,s)=>`<button class="menuitem" data-act="nav" da
  <div class="card"><b>Working hours</b><div class="xs muted">Used to show your free time in the calendar.</div><div class="row wrap" style="margin-top:10px;gap:8px"><input class="field" style="width:132px" type="time" data-wh="start" value="${WORK.start}" aria-label="Opening time"><span class="muted">to</span><input class="field" style="width:132px" type="time" data-wh="end" value="${WORK.end}" aria-label="Closing time"></div></div>
  <div class="card"><b>Tax on invoices</b><div class="xs muted">Filled in for you on every new invoice.</div><div class="row" style="margin-top:10px;gap:10px;align-items:flex-end"><div style="flex:1"><span class="label" style="margin-top:0">GST %</span><input class="field" type="number" step="any" inputmode="decimal" data-tax="gst" value="${esc(IV.tax.gst)}"></div><div style="flex:1"><span class="label" style="margin-top:0">QST %</span><input class="field" type="number" step="any" inputmode="decimal" data-tax="qst" value="${esc(IV.tax.qst)}"></div></div></div>
  <div class="card"><div class="row between"><div style="min-width:0"><b>Low-stock alerts</b><div class="muted sm">${IV.alerts?'ON — you see a warning when an item reaches its minimum.':'OFF — no warnings. Your minimums stay saved.'}</div></div><button class="${IV.alerts?'btn-gold':'btn-ghost'}" data-iv="togalert" style="min-width:74px">${IV.alerts?'ON':'OFF'}</button></div></div>
- <div class="card col" style="gap:8px">${lnk('invkits','scissors','Services & kits','Price and time per service, standard kits')}${lnk('invmin','box','Minimum levels','When the low-stock warning starts')}${lnk('backup','save','Backup & Restore',S.lastBackup?'Last backup '+new Date(S.lastBackup).toLocaleDateString():'No backup yet')}</div></div>
- <p class="muted xs" style="text-align:center;margin:4px 0 0">Miha Hair Style · works offline · your data stays on this device</p></div>`};
+ <div class="card col" style="gap:8px">${lnk('invkits','scissors','Services & kits','Price and time per service, standard kits')}${lnk('invmin','box','Minimum levels','When the low-stock warning starts')}${lnk('backup','save','Backup & Restore',S.lastBackup?'Last backup '+new Date(S.lastBackup).toLocaleDateString():'No backup yet')}</div>
+ ${SY.sess?syCard():''}</div>
+ <p class="muted xs" style="text-align:center;margin:4px 0 0">Miha Hair Style · works offline · copied to your private online account</p></div>`};
 
 const IC={home:'<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
  users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
@@ -858,6 +875,8 @@ document.addEventListener('click',async e=>{
    case 'view':{const u=await photoURL(t.dataset.pid);if(u)lightbox(u);break}
    case 'addphoto':$('#pfile').click();break;
    case 'rmphoto':{const i=+t.dataset.i,p=S.modal.photos[i];if(p.file)URL.revokeObjectURL(p.preview);else S.modal.removed.push(p.id);S.modal.photos.splice(i,1);S.modal.form=readForm();refreshPhotoEdit();break}
+   case 'synow':if(!navigator.onLine){say('No internet right now. Your changes are copied as soon as you are back online.');break}await syncNow();if(SY.err&&SY.err!=='auth')say('Could not copy just now: '+SY.err);else if(!SY.err)say(SY.dirty.size?'Copied. Some changes are still waiting.':'Your online copy is up to date.');break;
+   case 'signout':sySignOut();break;
    case 'export':exportAll(false);break;case 'share':exportAll(true);break;
    case 'import':$('#impFile').click();break;
   }
@@ -910,7 +929,8 @@ async function importFile(file,mode){
   if(!await ask(mode==='replace'?`${obj.records.length} records, ${np} photos (exported ${String(obj.exported||'').slice(0,10)}).\nEverything on this device now will be erased and replaced.`:`${obj.records.length} records, ${np} photos. What is already on this device is kept.`,mode==='replace'?{title:'Replace everything with the backup?',ok:'Replace everything',danger:true}:{title:'Merge the backup into this device?',ok:'Merge'}))return;
   S.busy=true;render();
   try{
-    if(mode==='replace'){await tx('records','readwrite',o=>o.clear());await tx('photos','readwrite',o=>o.clear());Object.values(urlCache).forEach(u=>URL.revokeObjectURL(u));for(const k in urlCache)delete urlCache[k]}
+    if(mode==='replace'){for(const k of await tx('records','readonly',o=>o.getAllKeys()))syMark('r:'+k);for(const k of await tx('photos','readonly',o=>o.getAllKeys()))syMark('p:'+k);
+      await tx('records','readwrite',o=>o.clear());await tx('photos','readwrite',o=>o.clear());Object.values(urlCache).forEach(u=>URL.revokeObjectURL(u));for(const k in urlCache)delete urlCache[k]}
     const have=mode==='merge'?new Set((await getAll('records')).map(r=>r.id)):null;
     for(const r of obj.records){if(have&&have.has(r.id))continue;await putRec(r)}
     const havePh=mode==='merge'?new Set((await getAll('photos')).map(p=>p.id)):null;
@@ -1300,12 +1320,185 @@ document.addEventListener('change',async e=>{const t=e.target;
     else if(m&&m.type==='use'&&(/^ui/.test(t.name)||t.name==='clientId')){readUse();ivRender()}
     else ivCalc()}});
 
+/* ---------- online copy (Supabase, plain fetch, no library; this device stays the main copy) ---------- */
+const SB_URL='https://qqemscwkmwsejwdkikwp.supabase.co',SB_KEY='sb_publishable_cWxsSzGaybvo3BI-bQhpKA_IcKDeGkM';
+const SY={sess:null,dirty:new Map(),n:0,run:null,again:false,timer:0,last:null,err:'',busy:false,expired:false,failed:new Set(),photoFail:0,gate:null,gateMsg:'',gateOk:false,pending:null,stale:false};
+try{SY.sess=JSON.parse(localStorage.getItem('miha-sb')||'null')}catch(e){}
+const stj=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,q)=>(o[q]=x[q],o),{}):x);
+function sySave(s){SY.sess=s;if(s){localStorage.setItem('miha-sb',JSON.stringify(s));localStorage.setItem('miha-email',s.user.email||'')}else localStorage.removeItem('miha-sb')}
+const sySess=(j,user)=>({access_token:j.access_token,refresh_token:j.refresh_token,expires_at:Number(j.expires_at)||Math.floor(Date.now()/1000)+(Number(j.expires_in)||3600),user:{id:(user||j.user).id,email:(user||j.user).email}});
+async function sbAuth(method,path,body,tok){
+  const r=await fetch(SB_URL+'/auth/v1/'+path,{method,headers:{apikey:SB_KEY,'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{})},body:body===undefined?undefined:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const e=new Error(j.msg||j.error_description||j.message||('error '+r.status));e.status=r.status;e.code=j.error_code||j.error||'';throw e}return j}
+async function syToken(){const s=SY.sess;if(!s)throw Object.assign(new Error('not signed in'),{auth:true});
+  if(s.expires_at*1000>Date.now()+90000)return s.access_token;
+  try{const j=await sbAuth('POST','token?grant_type=refresh_token',{refresh_token:s.refresh_token});sySave(sySess(j,j.user||s.user));return SY.sess.access_token}
+  catch(e){if(e.status===400||e.status===401){SY.expired=true;e.auth=true}throw e}}
+async function sb(path,o={}){const tok=await syToken();return fetch(SB_URL+path,{...o,headers:{apikey:SB_KEY,Authorization:'Bearer '+tok,...(o.headers||{})}})}
+async function sbj(path,o){const r=await sb(path,o);if(!r.ok){const t=await r.text().catch(()=>'');if(r.status===401){SY.expired=true;throw Object.assign(new Error('signed out'),{auth:true})}let m=t;try{m=JSON.parse(t).message||t}catch(e){}throw new Error(m.slice(0,140)||('error '+r.status))}return r}
+let SYP=0;
+function syMark(k){SY.dirty.set(k,++SY.n);clearTimeout(SYP);SYP=setTimeout(syPersist,300);sySoon(2500)}
+function syPersist(){clearTimeout(SYP);return rawSetMeta('syncDirty',[...SY.dirty.keys()]).catch(()=>{})}
+function sySoon(ms){clearTimeout(SY.timer);if(SY.sess&&!SY.expired)SY.timer=setTimeout(()=>syncNow(),ms)}
+async function syShrink(blob){// small JPEG (max 1600 px) for the online copy; the photo on this device is not changed
+  try{let src=null,url='';
+    if(window.createImageBitmap){try{src=await createImageBitmap(blob)}catch(e){}}
+    if(!src){url=URL.createObjectURL(blob);src=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url})}
+    const w=src.naturalWidth||src.width,h=src.naturalHeight||src.height,k=Math.min(1,1600/Math.max(w,h));
+    const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));c.getContext('2d').drawImage(src,0,0,c.width,c.height);
+    if(url)URL.revokeObjectURL(url);if(src.close)src.close();
+    const out=await new Promise(r=>c.toBlob(r,'image/jpeg',0.8));
+    if(out&&out.size>0)return (blob.type==='image/jpeg'&&k===1&&blob.size<=out.size)?blob:out}catch(e){}
+  return blob.size<=3145728&&/^image\/(jpeg|png|webp|heic|heif)$/.test(blob.type)?blob:null}
+async function syPush(){
+  const snap=[...SY.dirty];if(!snap.length)return;const me=SY.sess.user.id;
+  const done=([k,n])=>{if(SY.dirty.get(k)===n)SY.dirty.delete(k)};
+  const recs=[],kvs=[],phs=[];
+  for(const e of snap){const id=e[0].slice(2),t=e[0][0];
+    if(t==='r'){const r=await tx('records','readonly',o=>o.get(id));recs.push([e,r?{user_id:me,id,col:r.col,value:r.value,ts:r.ts??null,deleted:false}:{user_id:me,id,col:null,value:null,ts:null,deleted:true}])}
+    else if(t==='s'){const v=await getMeta(id);kvs.push([e,{user_id:me,key:id,value:v===undefined?null:v}])}
+    else if(t==='p')phs.push(e)}
+  const up={method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'}};
+  for(let i=0;i<recs.length;i+=200){const part=recs.slice(i,i+200);await sbj('/rest/v1/records?on_conflict=user_id,id',{...up,body:JSON.stringify(part.map(x=>x[1]))});part.forEach(x=>done(x[0]))}
+  if(kvs.length){await sbj('/rest/v1/kv?on_conflict=user_id,key',{...up,body:JSON.stringify(kvs.map(x=>x[1]))});kvs.forEach(x=>done(x[0]))}
+  await syPersist();
+  for(const e of phs){const id=e[0].slice(2),path=`/storage/v1/object/photos/${me}/${encodeURIComponent(id)}`;
+    const p=await getPhoto(id);
+    if(p){const b=await syShrink(p.blob);
+      if(!b){SY.failed.add(id);SY.photoFail++;done(e);continue}
+      const r=await sb(path,{method:'POST',headers:{'Content-Type':b.type||'image/jpeg','x-upsert':'true'},body:b});
+      if(r.ok)SY.failed.delete(id);else if(r.status===401)throw Object.assign(new Error('signed out'),{auth:true});else if(r.status>=500)throw new Error('photo upload '+r.status);else{SY.failed.add(id);SY.photoFail++}}
+    else{const r=await sb(path,{method:'DELETE'});if(r.status>=500)throw new Error('photo delete '+r.status)}
+    done(e);await syPersist()}}
+async function syPull(){
+  const me=SY.sess.user.id;let cur=(await getMeta('syncCursor'))||'1970-01-01T00:00:00Z',changed=false;
+  for(let g=0;g<400;g++){
+    const rows=await (await sbj(`/rest/v1/records?select=id,col,value,ts,deleted,updated_at&updated_at=gte.${encodeURIComponent(cur)}&order=updated_at.asc,id.asc&limit=500`)).json();
+    for(const x of rows){if(SY.dirty.has('r:'+x.id))continue;const loc=await tx('records','readonly',o=>o.get(x.id));
+      if(x.deleted){if(loc){await rawDelRec(x.id);changed=true}}
+      else{const nr={id:x.id,col:x.col,ts:x.ts,value:x.value};if(!loc||stj(loc)!==stj(nr)){await rawPutRec(nr);changed=true}}}
+    const last=rows.length?rows[rows.length-1].updated_at:cur;const end=rows.length<500||last===cur;cur=last;if(end)break}
+  await rawSetMeta('syncCursor',cur);
+  const kv=await (await sbj('/rest/v1/kv?select=key,value')).json();let sch=false;
+  for(const x of kv){if(!SETTING_KEYS.includes(x.key)||x.value===null||SY.dirty.has('s:'+x.key))continue;if(stj(await getMeta(x.key))!==stj(x.value)){await rawSetMeta(x.key,x.value);sch=true}}
+  if(sch){await loadSettings();changed=true}
+  const have=new Set(await tx('photos','readonly',o=>o.getAllKeys())),want=[];
+  for(const r of await getAll('records'))for(const p of ((r.value&&Array.isArray(r.value.photos))?r.value.photos:[]))if(!have.has(p)&&!SY.failed.has(p)&&!SY.dirty.has('p:'+p)&&!want.includes(p))want.push(p);
+  let n=0;
+  for(const id of want){if(n>=25){SY.again=true;break}n++;
+    const r=await sb(`/storage/v1/object/photos/${me}/${encodeURIComponent(id)}`);
+    if(r.ok){const b=await r.blob();await rawPutPhoto({id,blob:b,name:'photo.jpg',type:b.type||'image/jpeg'});changed=true}
+    else if(r.status===401)throw Object.assign(new Error('signed out'),{auth:true});else if(r.status>=500)throw new Error('photo download '+r.status);else SY.failed.add(id)}
+  return changed}
+async function syApplied(){await load();
+  const a=document.activeElement,typing=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+  if(!S.modal&&!IV.modal&&!typing&&!SY.gate)render();else SY.stale=true;refreshBackupInfo()}
+function syncNow(){
+  if(!SY.sess||SY.expired||!DB)return Promise.resolve();if(SY.run){SY.again=true;return SY.run}
+  if(!navigator.onLine){SY.err='offline';syUI();return Promise.resolve()}
+  clearTimeout(SY.timer);
+  SY.run=(async()=>{SY.busy=true;syUI();
+    try{await syPush();const ch=await syPull();SY.last=Date.now();SY.err='';await rawSetMeta('syncLast',SY.last);if(ch)await syApplied()}
+    catch(e){SY.err=(e&&e.auth)||SY.expired?'auth':(navigator.onLine?(e&&e.message||String(e)):'offline');if(SY.expired)syGate('again')}
+    SY.busy=false;SY.run=null;syUI();
+    if(SY.again){SY.again=false;sySoon(800)}else if(SY.err&&SY.err!=='auth')sySoon(30000)})();
+  return SY.run}
+function syStatus(){const w=SY.dirty.size,t=SY.last?new Date(SY.last).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}):'';
+  if(!SY.sess||SY.expired)return ['bad','Signed out — sign in again so your changes are copied online.'];
+  if(SY.busy)return ['','Copying…'];
+  if(SY.err==='offline'||!navigator.onLine)return ['warn',`No internet. ${w?w+' change'+(w>1?'s':'')+' will be copied when you are back online.':'Nothing waiting.'}`];
+  if(SY.err)return ['warn',`Could not copy just now (${SY.err}). It tries again by itself.`];
+  return ['ok',(w?`${w} change${w>1?'s':''} waiting · `:'Up to date · ')+(t?'last copy '+t:'not copied yet')+(SY.photoFail?` · ${SY.photoFail} photo${SY.photoFail>1?'s':''} could not be copied`:'')]}
+function syUI(){const el=$('#syStat');if(!el)return;const [c,t]=syStatus();el.className='sm syst '+c;el.textContent=t;const b=$('#syNow');if(b)b.disabled=SY.busy}
+function syCard(){const [c,t]=syStatus();return `<div class="card span2"><div class="row between" style="align-items:flex-start;gap:12px"><div style="min-width:0"><b>Online copy</b><div class="xs muted">Everything on this phone is copied to your private account, so nothing is lost if you lose the phone. Sign in on a new phone to get it all back.</div></div></div>
+  <div class="xs muted" style="margin-top:10px">Signed in as <b style="color:var(--ink)">${esc(SY.sess&&SY.sess.user.email||'')}</b></div><div id="syStat" class="sm syst ${c}" role="status" style="margin-top:4px">${esc(t)}</div>
+  <div class="row wrap" style="margin-top:12px;gap:8px"><button class="btn-gold" id="syNow" data-act="synow" ${SY.busy?'disabled':''}>Copy now</button><button class="btn-ghost" data-act="signout">Sign out</button></div></div>`}
+/* login screen */
+function gateHTML(m){const em=esc((SY.pending&&SY.pending.user.email)||localStorage.getItem('miha-email')||'');
+  const head=`<img src="miha-logo.png" alt="" class="glogo"><div class="font-display gt">Miha <span>HAIR STYLE</span></div>`;
+  const msg=`<div class="gmsg ${SY.gateOk?'ok':''}" id="gMsg" role="status">${esc(SY.gateMsg)}</div>`;
+  if(m==='newpw')return `<div class="gbox">${head}<form id="gform" novalidate><p class="gsub">Choose a new password for <b>${em}</b>. At least 8 characters.</p>
+    <input type="email" autocomplete="username" value="${em}" hidden aria-hidden="true">
+    <label class="label" for="gPw">New password</label><input class="field" id="gPw" type="password" autocomplete="new-password" minlength="8">
+    <label class="label" for="gPw2">Type it again</label><input class="field" id="gPw2" type="password" autocomplete="new-password" minlength="8">
+    ${msg}<button class="btn-gold gbtn" type="submit">Save new password</button></form></div>`;
+  return `<div class="gbox">${head}<form id="gform" novalidate><p class="gsub">${m==='again'?'You were signed out. Your data on this phone is safe — sign in to keep copying it online.':'Sign in once on this phone. Your clients, appointments and photos are kept in your private online copy.'}</p>
+    <label class="label" for="gEmail">Email</label><input class="field" id="gEmail" type="email" autocomplete="username" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" value="${em}">
+    <label class="label" for="gPw">Password</label><input class="field" id="gPw" type="password" autocomplete="current-password">
+    ${msg}<button class="btn-gold gbtn" type="submit">Sign in</button><button type="button" class="glink" data-gate="forgot">Forgot password?</button>
+    <p class="xs muted" style="text-align:center;margin:8px 0 0">The first sign-in needs internet. After that the app works without it.</p></form></div>`}
+function syGate(m){SY.gate=m||null;let g=$('#gate');
+  if(!m){if(g)g.remove();document.body.classList.remove('gated');if(SY.stale){SY.stale=false;render()}return}
+  if(!g){g=document.createElement('div');g.id='gate';document.body.appendChild(g)}document.body.classList.add('gated');
+  g.innerHTML=gateHTML(m);const f=g.querySelector('input:not([hidden])[value=""]')||g.querySelector('#gPw');if(f&&!/iPhone|iPad/.test(navigator.userAgent))f.focus()}
+function gateSay(t,ok){SY.gateMsg=t;SY.gateOk=!!ok;const el=$('#gMsg');if(el){el.textContent=t;el.className='gmsg'+(ok?' ok':'')}}
+function gateBusy(b){document.querySelectorAll('#gate button,#gate input').forEach(x=>x.disabled=b)}
+async function gateSubmit(){const m=SY.gate;
+  if(!navigator.onLine){gateSay('No internet. Connect to Wi-Fi or data and try again.');return}
+  if(m==='newpw'){const a=$('#gPw').value,b=$('#gPw2').value;
+    if(a.length<8){gateSay('The password needs at least 8 characters.');return}if(a!==b){gateSay('The two passwords are not the same.');return}
+    gateBusy(true);try{await sbAuth('PUT','user',{password:a},SY.pending.access_token);const s=SY.pending;SY.pending=null;gateSay('');await syAfterLogin(s,'Your new password is saved.')}
+    catch(e){gateSay(/different from the old/i.test(e.message)?'Choose a password different from the old one.':/weak|short/i.test(e.message)?'That password is too easy to guess. Choose a longer one.':'Could not save the password: '+e.message)}gateBusy(false);return}
+  const em=$('#gEmail').value.trim(),pw=$('#gPw').value;if(!em||!pw){gateSay('Type your email and password.');return}
+  gateBusy(true);
+  try{const j=await sbAuth('POST','token?grant_type=password',{email:em,password:pw});gateSay('');await syAfterLogin(sySess(j))}
+  catch(e){gateSay(e.code==='invalid_credentials'||/invalid login/i.test(e.message)?'Wrong email or password.':e.code==='email_not_confirmed'?'This email is not confirmed yet. Open the email Supabase sent you first.':e.status===429?'Too many tries. Wait a few minutes and try again.':'Could not sign in: '+e.message)}
+  gateBusy(false)}
+async function gateForgot(){const em=$('#gEmail').value.trim();
+  if(!em){gateSay('Type your email first, then tap “Forgot password?”.');return}
+  if(!navigator.onLine){gateSay('No internet. Connect and try again.');return}
+  gateBusy(true);
+  try{await sbAuth('POST','recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),{email:em});gateSay('If this email has an account, a link to choose a new password is on its way. Open it on this phone.',true)}
+  catch(e){gateSay(e.status===429?'Too many emails were sent. Wait an hour and try again.':'Could not send the email: '+e.message)}
+  gateBusy(false)}
+async function syAfterLogin(s,okMsg){
+  const prev=await getMeta('syncUid');let first=false;
+  if(prev!==s.user.id){first=true;
+    const ids=await tx('records','readonly',o=>o.getAllKeys()),pids=await tx('photos','readonly',o=>o.getAllKeys());
+    if(ids.length){
+      const q=`This phone already has ${ids.length} records${pids.length?` and ${pids.length} photos`:''}.\nAdd them to your online account so they are kept safe?`;
+      if(!await ask(q,{title:'Add this phone’s data to your account?',ok:'Add them to my account',cancel:'No'})){
+        if(!await ask('The online copy needs this phone’s data in your account. If you sign out, nothing on this phone is changed.',{title:'Sign out instead?',ok:'Add them to my account',cancel:'Sign out'})){
+          syGate('in');gateSay('Signed out. Nothing on this phone was changed.');return}}
+      ids.forEach(k=>SY.dirty.set('r:'+k,++SY.n));pids.forEach(k=>SY.dirty.set('p:'+k,++SY.n));
+      for(const k of SETTING_KEYS)if((await getMeta(k))!==undefined)SY.dirty.set('s:'+k,++SY.n);await syPersist()}
+    await rawSetMeta('syncCursor',null);await rawSetMeta('syncUid',s.user.id)}
+  sySave(s);SY.expired=false;SY.err='';syGate(null);
+  S.msg=okMsg||(first?'Signed in. Your data is being copied to your online account.':'Signed in again.');render();
+  await syncNow();if(first&&S.view==='settings')render()}
+async function sySignOut(){
+  if(SY.dirty.size&&navigator.onLine&&!SY.expired)await syncNow();
+  const left=SY.dirty.size;
+  if(!await ask(left?`${left} change${left>1?'s are':' is'} not copied online yet — if you sign out now, ${left>1?'they are':'it is'} lost.\nSign out and remove everything from this phone anyway?`:'Everything is in your online copy. Sign in again on any phone to get it back.\nSign out and remove the data from this phone?',{title:'Sign out?',ok:'Sign out',danger:true}))return;
+  try{await fetch(SB_URL+'/auth/v1/logout',{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+SY.sess.access_token}})}catch(e){}
+  await tx('records','readwrite',o=>o.clear());await tx('photos','readwrite',o=>o.clear());await tx('meta','readwrite',o=>o.clear());
+  sySave(null);location.reload()}
+document.addEventListener('submit',e=>{if(e.target&&e.target.id==='gform'){e.preventDefault();gateSubmit()}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-gate]');if(b&&b.dataset.gate==='forgot'){e.preventDefault();gateForgot()}});
+async function syBoot(){
+  const h=location.hash.slice(1);let hp=null;
+  if(/(^|&)(access_token|error)=/.test(h)){hp=new URLSearchParams(h);history.replaceState(null,'',location.pathname+location.search)}
+  if(hp&&hp.get('error')){SY.gateMsg=/expired|invalid/i.test(hp.get('error_code')||hp.get('error_description')||'')?'That email link has expired or was already used. Tap “Forgot password?” to get a new one.':'The email link did not work: '+(hp.get('error_description')||hp.get('error'));SY.gateOk=false}
+  else if(hp&&hp.get('access_token')){
+    try{const tok=hp.get('access_token'),u=await sbAuth('GET','user',undefined,tok);const s=sySess({access_token:tok,refresh_token:hp.get('refresh_token'),expires_at:hp.get('expires_at'),expires_in:hp.get('expires_in')},u);
+      if(/recovery|invite/.test(hp.get('type')||'')){SY.pending=s;syGate('newpw');return}
+      await syAfterLogin(s);return}
+    catch(e){SY.gateMsg='The email link did not work: '+e.message;SY.gateOk=false}}
+  if(SY.sess){syncNow()}else syGate('in')}
+window.addEventListener('online',()=>syncNow());
+window.addEventListener('offline',()=>{SY.err='offline';syUI()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(!SY.last||Date.now()-SY.last>20000)syncNow()}else syPersist()});
+setInterval(()=>{if(document.visibilityState==='visible')syncNow()},60000);
+
 /* ---------- boot ---------- */
 (async()=>{
   try{DB=await openDB();await load();S.lastBackup=await getMeta('lastBackup')||null;await loadSettings();
+    const d=await getMeta('syncDirty');if(Array.isArray(d))d.forEach(k=>SY.dirty.set(k,++SY.n));SY.last=await getMeta('syncLast')||null;
     if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
   }catch(e){S.msg='Storage is not available in this browser: '+(e&&e.message||e)}
   render();
+  await syBoot().catch(e=>{if(!SY.sess)syGate('in')});
   if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 </script>

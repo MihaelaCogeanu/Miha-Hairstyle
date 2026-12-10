@@ -1,1 +1,1 @@
-{"name":"Miha Hair Style","short_name":"Miha","start_url":"./index.html","display":"standalone","background_color":"#0b0a09","theme_color":"#0b0a09","icons":[{"src":"miha-logo.png","sizes":"512x512","type":"image/png","purpose":"any"}]}
+{"name":"Miha Studio","short_name":"Miha","start_url":"./","scope":"./","display":"standalone","background_color":"#FAF6EE","theme_color":"#FAF6EE","icons":[{"src":"miha-logo.png","sizes":"512x512","type":"image/png","purpose":"any"}]}

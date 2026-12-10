@@ -1,0 +1,2 @@
+if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location=window.self.location}catch(e){}}
+try{var d=JSON.parse(localStorage.getItem('miha-display')||'{}'),n=d.mode==='night'||(d.mode==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=n?'night':'day';if(d.accent&&d.accent!=='gold')document.documentElement.dataset.accent=d.accent}catch(e){}

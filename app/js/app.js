@@ -173,7 +173,7 @@ function readPhoto(file){return new Promise((ok,no)=>{const img=new Image(),u=UR
 /* ================= router ================= */
 const R={view:'home',id:null};
 function parse(){const h=location.hash.replace(/^#\/?/,'').split('/');R.view=h[0]||'home';R.id=h[1]?decodeURIComponent(h[1]):null}
-const ORDER={home:0,clients:1,appts:1,leads:1,services:2,settings:1,history:2,reports:2,display:2,backup:2,security:2,online:2,stock:1,shop:1,money:1,sell:1,client:2};
+const ORDER={home:0,clients:1,appts:1,leads:1,services:2,settings:1,history:2,reports:2,display:2,backup:2,security:2,online:2,stock:1,shop:1,money:1,sell:1,catalog:1,client:2};
 /* in-app history: Back = previous page; Home everywhere */
 const NAVS=[];
 function trackNav(){const h=location.hash.replace(/^#/,'');if(NAVS.length>1&&NAVS[NAVS.length-2]===h)NAVS.pop();else if(NAVS[NAVS.length-1]!==h)NAVS.push(h);if(h==='')NAVS.splice(0,NAVS.length-1)}
@@ -182,7 +182,7 @@ function goBack(parent){if(NAVS.length>1)history.back();else go(parent)}
 function go(hash){if(location.hash==='#'+hash)return render();location.hash=hash}
 let lastView='home';
 function render(){trackNav();parse();closeSheet(true);closeSel();const dir=(ORDER[R.view]??1)>=(ORDER[lastView]??0)?'fwd':'back';lastView=R.view;
-  const paint=()=>{({home,clients:clientsPage,client:profilePage,appts:apptsPage,leads:leadsPage,services:servicesPage,settings:settingsPage,history:histPage,reports:reportsPage,display:displayPage,backup:backupPage,security:securityPage,online:onlinePage,stock:stockPage,shop:shopPage,money:moneyPage,sell:sellPage}[R.view]||home)();scrollTo(0,0)};
+  const paint=()=>{({home,clients:clientsPage,client:profilePage,appts:apptsPage,leads:leadsPage,services:servicesPage,settings:settingsPage,history:histPage,reports:reportsPage,display:displayPage,backup:backupPage,security:securityPage,online:onlinePage,stock:stockPage,shop:shopPage,money:moneyPage,sell:sellPage,catalog:catalogPage}[R.view]||home)();scrollTo(0,0)};
   document.documentElement.dataset.dir=dir;
   let done=false;const once=()=>{if(done)return;done=true;paint()};
   if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion:reduce)').matches&&!document.hidden){try{document.startViewTransition(once).finished.catch(()=>{})}catch(e){once()}setTimeout(once,600)}else once()}
@@ -212,7 +212,7 @@ function home(){
       ${qtile({tile:'stock'},'stock','Stock',STOCK.length,lowStock().length?`<b class="due">${lowStock().length} running low</b>`:'all good',.19)}
       ${qtile({go:'shop'},'cart','Shopping list',shopOpen().length,shopOpen().length?'to buy':stockAlerts().length?`${stockAlerts().length} alert${stockAlerts().length>1?'s':''} to check`:'nothing to buy',.22,stockAlerts().length)}
       ${qtile({go:'money'},'money','Money','', (()=>{const m=moneyFor('month');return `profit ${money(m.profit)}`})(),.25)}
-      ${qtile({go:'reports'},'chart','Reports','','charts & numbers',.28)}
+      ${qtile({go:'catalog'},'catalog','Colour catalog',CATFAV.length||'',CATFAV.length?'favourite shades':'Igora Royal & Vibrance',.28)}
       ${qtile({go:'sell'},'cart','Shop',forSale().length||'',(()=>{const t=SALES.filter(x=>x.date===TODAY);return t.length?`sold today ${money(t.reduce((a,x)=>a+(+x.total||0),0))}`:forSale().length?'products for sale':'sell a product'})(),.31)}
     </div>
     ${nextCard(st)}${unpaidBanner()}
@@ -225,7 +225,7 @@ function boardHTML(st){const m=moneyFor('month'),al=stockAlerts().length;
   const wk=new Date(today);wk.setDate(wk.getDate()-((wk.getDay()+6)%7));const days=[...Array(7)].map((_,i)=>{const d=new Date(wk);d.setDate(wk.getDate()+i);const k=iso(d);const l=(byDate[k]||[]).filter(counts);return {k,l:'MTWTFSS'[i],v:l.reduce((t,a)=>t+(+a.price||0),0),n:l.length}});
   const mx=Math.max(1,...days.map(d=>d.v)),R=44,C2=2*Math.PI*R,made=m.income,spent=m.spent,share=made>0?Math.min(1,spent/made):(spent>0?1:0);
   return `<section class="glass board ov-board rise" style="animation-delay:.06s" aria-label="Board">
-    <div class="board-head"><h2>Your board</h2><button class="sub lnk" data-go="reports">${MONTHS[today.getMonth()]} · reports ${IC.next}</button></div>
+    <div class="board-head"><h2>Your board</h2><span class="sub">${MONTHS[today.getMonth()]}</span></div>
     <div class="ov">
       <button class="ov-ring press" data-go="money" aria-label="Money this month">
         <svg viewBox="0 0 110 110"><circle cx="55" cy="55" r="${R}" class="rg-bg"/><circle cx="55" cy="55" r="${R}" class="rg-in" stroke-dasharray="${C2}" stroke-dashoffset="0"/><circle cx="55" cy="55" r="${R}" class="rg-out" stroke-dasharray="${C2*share} ${C2}" /></svg>
@@ -467,6 +467,13 @@ document.addEventListener('click',async e=>{
   if(t.closest('[data-bill]'))return billForm();
   const btm=t.closest('[data-btm]');if(btm){BF.taxMode=btm.dataset.btm;BF.gstMan='';BF.qstMan='';$$('#btm .chip').forEach(c=>c.classList.toggle('on',c===btm));billTot();return}
   if(t.closest('[data-unpaid]'))return unpaidSheet();
+  {const b=t.closest('[data-catt]');if(b){CATF.t=b.dataset.catt;document.querySelectorAll('#cat-t .seg-b').forEach(x=>x.classList.toggle('on',x===b));inkSeg('#cat-t');return drawCat()}}
+  {const b=t.closest('[data-catf]');if(b){const k=b.dataset.catf;CATF[k]=!CATF[k];b.classList.toggle('on',CATF[k]);return drawCat()}}
+  {const b=t.closest('[data-cats]');if(b)return catShade(b.dataset.cats)}
+  {const b=t.closest('[data-catfav]');if(b)return catFav(b.dataset.catfav)}
+  {const b=t.closest('[data-catadd]');if(b)return catAdd(b.dataset.catadd)}
+  {const b=t.closest('[data-catbuy]');if(b)return catBuy(b.dataset.catbuy)}
+  {const b=t.closest('[data-catopen]');if(b){const id=b.dataset.catopen;closeSheet();go('stock');return setTimeout(()=>stockForm(id),650)}}
   if(t.closest('[data-ocnow]')){await ocSync();ocUI();return toast(OC.err?'Could not copy: '+OC.err:'Everything is copied')}
   if(t.closest('[data-ocout]'))return ocSignOut();
   if(t.closest('[data-ocre]')){ocSave(null);OC.expired=false;return onlinePage()}
@@ -573,7 +580,7 @@ document.addEventListener('click',async e=>{
   const cl=t.closest('[data-client]');if(cl&&cl.dataset.client){return go('client/'+cl.dataset.client)}
   const ao=t.closest('[data-appt]');if(ao)return apptSheet(ao.dataset.appt);
   const gt=t.closest('[data-go]');if(gt)return go(gt.dataset.go);
-  const tl=t.closest('[data-tile]');if(tl){if(tl.dataset.tile==='clients')return go('clients');if(tl.dataset.tile==='appts')return go('appts');if(tl.dataset.tile==='leads')return go('leads');if(tl.dataset.tile==='stock')return go('stock');return toast(({appts:'Appointments',stock:'Stock',catalog:'Catalogs'})[tl.dataset.tile]+' page: we build it next, together')}
+  const tl=t.closest('[data-tile]');if(tl){if(tl.dataset.tile==='clients')return go('clients');if(tl.dataset.tile==='appts')return go('appts');if(tl.dataset.tile==='leads')return go('leads');if(tl.dataset.tile==='stock')return go('stock');return toast(({appts:'Appointments',stock:'Stock'})[tl.dataset.tile]+' page: we build it next, together')}
   if(t.closest('[data-new-client]'))return clientForm();
   const ed=t.closest('[data-edit]');if(ed)return clientForm(ed.dataset.edit);
   const av=t.closest('[data-apv]');if(av){AP.view=av.dataset.apv;$$('#ap-v .seg-b').forEach(b=>b.classList.toggle('on',b===av));inkSeg('#ap-v');drawAppts();return}
@@ -597,6 +604,7 @@ document.addEventListener('input',e=>{
   if(e.target.id==='rq')drawRres();
   if(e.target.id==='saq')drawSares();
   if(e.target.id==='sellq'){SELLF.q=e.target.value;drawSell();return}
+  if(e.target.id==='catq'){CATF.q=e.target.value;drawCat();return}
   if(e.target.id==='ssq'){const q=fold(e.target.value.trim());$$('#sslist .ss-row').forEach(r=>r.hidden=!!q&&!q.split(/\s+/).every(w=>r.dataset.name.includes(w)));return}
   if(e.target.dataset&&e.target.dataset.cp!==undefined){const l=CART[+e.target.dataset.cp];if(l){l.price=+e.target.value||0;const b=e.target.closest('.blrow');if(b)$('.bl-t',b).textContent=money2(l.qty*l.price);cartTot()}return}
   if(e.target.closest&&e.target.closest('#sellf')&&e.target.name==='discount'){cartTot();return}
@@ -856,7 +864,7 @@ async function saveAppt(f){
 async function undoDone(a){for(const r of a.used||[]){const x=ST(r.sid);if(!x)continue;x.qty=Math.round(((+x.qty||0)+(+r.amt||0)/unitOf(x).per)*10000)/10000;x.updated=TODAY;await DB.put('stock',{...x});await logStock(x,`+${amtFmt(+r.amt,unitOf(x).u)} back from undone check-out (${nameOf(a)}) · now ${qfmt(x.qty)}`)}
   if((a.used||[]).length)a.lastUsed=a.used;a.used=[];a.tip='';a.payment='';a.status='booked'}
 async function putAppt(a,msg){await DB.put('appts',a);await loadAppts();if(msg)toast(msg);refresh()}
-function refresh(){({home,clients:clientsPage,client:profilePage,appts:apptsPage,leads:leadsPage,services:servicesPage,settings:settingsPage,history:histPage,reports:reportsPage,display:displayPage,backup:backupPage,security:securityPage,online:onlinePage,stock:stockPage,shop:shopPage,money:moneyPage,sell:sellPage}[R.view]||home)()}
+function refresh(){({home,clients:clientsPage,client:profilePage,appts:apptsPage,leads:leadsPage,services:servicesPage,settings:settingsPage,history:histPage,reports:reportsPage,display:displayPage,backup:backupPage,security:securityPage,online:onlinePage,stock:stockPage,shop:shopPage,money:moneyPage,sell:sellPage,catalog:catalogPage}[R.view]||home)()}
 function readVisitPhoto(file){return new Promise((ok,no)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,1400/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.85))};img.onerror=()=>{URL.revokeObjectURL(u);no()};img.src=u})}
 function lightbox(aid,pid){const a=A(aid),p=(a.photos||[]).find(x=>x.id===pid);if(!p)return;const w=document.createElement('div');w.className='lb';
@@ -1799,7 +1807,7 @@ function printChoice(){const one=RTABS.find(x=>x[0]===RP.tab)[1],row=(all,title,
   <p class="muted set-note"><b>PDF</b> and <b>Excel</b> files go straight to your Downloads folder. In Excel each report is on its own sheet, with money as real numbers you can add up.</p></div>`,{label:'Print or save',wide:true})}
 /* ================= hover explanations ================= */
 const TIP_GO={'':'Go to the home page',online:'Your private online copy: sign in, see when it was last copied',sell:'Open your shop to sell products without an appointment',settings:'Open Settings: services, reports, history, display, backup, password',clients:'Open your clients list',appts:'Open your appointments calendar',leads:'Open your leads: people who asked but didn’t book yet',stock:'Open your stock: every product and how much you have',shop:'Open your shopping list',money:'See money made, spent, profit and stock value',reports:'Open Reports: charts and numbers for any time',history:'See everything that happened, line by line',services:'Change your services, their time and starting price',display:'Change colours and switch between day and night',backup:'Save a backup file or bring one back',security:'Set or change the password that locks the app'};
-const TIP_TILE={clients:'Open your clients list',appts:'Open your appointments calendar',leads:'Open your leads and follow-ups',stock:'Open your stock',catalog:'Colour catalogs (coming soon)'};
+const TIP_TILE={clients:'Open your clients list',appts:'Open your appointments calendar',leads:'Open your leads and follow-ups',stock:'Open your stock',catalog:'Igora Royal and Vibrance shades, drawn as hair locks'};
 const TIP_ATTR=[
  ['data-back','Go back to the page you came from'],['data-close','Close this panel without saving'],['data-gsclear','Clear the search'],
  ['data-bill','Enter a purchase bill: what you bought goes into your stock'],['data-bdraft','Save this bill as it is and finish it later. Nothing goes into stock yet'],
@@ -1974,7 +1982,7 @@ async function ocPull(){let cur=((await DB.get('meta','ocCursor'))||{}).v||'1970
       else{const nv=await ocIn(x.store,x.value,loc);if(JSON.stringify(loc)!==JSON.stringify(nv)){await rawPut(x.store,nv);changed=true}}}
     const last=rows.length?rows[rows.length-1].updated_at:cur,end=rows.length<500||last===cur;cur=last;if(end)break}
   await rawPut('meta',{k:'ocCursor',v:cur});return changed}
-async function ocReload(){await loadClients();await loadAppts();await loadLeads();await loadServices();await loadStock()}
+async function ocReload(){await loadClients();await loadAppts();await loadLeads();await loadServices();await loadStock();await loadCatFav()}
 async function ocApplied(){await ocReload();const a=document.activeElement,typing=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);if(!SH&&!typing&&!LOCKED&&!document.querySelector('.ask-wrap'))refresh()}
 function ocSync(){if(!OC.sess||OC.expired||!DB.db)return Promise.resolve();if(OC.run){OC.again=true;return OC.run}
   if(!navigator.onLine){OC.err='offline';ocUI();return Promise.resolve()}clearTimeout(OC.timer);
@@ -2042,11 +2050,72 @@ async function ocSignOut(){if(OC.dirty.size&&!await ask('Changes are not copied 
 async function ocAfterRestore(){if(!OC.sess)return;try{let from=0;for(;;){const rows=await (await sbj(`/rest/v1/studio?select=store,id&deleted=is.false&order=store.asc,id.asc&limit=1000&offset=${from}`)).json();
   for(const x of rows)if(!(await DB.get(x.store,x.id)))OC.dirty.set(x.store+'|'+x.id,++OC.n);if(rows.length<1000)break;from+=1000}}catch(e){}await ocMarkAll();ocSync()}
 async function ocSetRemotePw(pw){if(!OC.sess)return;try{await sbAuth('PUT','user',{password:pw},await ocToken())}catch(e){setTimeout(()=>ask('Online password not changed',`The app on this device has the new password, but your online account still has the old one (${esc(e.message)}). Try again when you’re online, from Settings → Password.`,'OK'),400)}}
+/* ================= CATALOG (Schwarzkopf shade charts, drawn hair locks) ================= */
+let CATF={t:'r',q:'',fav:false,have:false},CATFAV=[];
+async function loadCatFav(){const r=await DB.get('meta','catFav');CATFAV=r&&Array.isArray(r.v)?r.v:[]}
+const catKey=(p,c)=>p+'|'+c;
+const isFav=(p,c)=>CATFAV.includes(catKey(p,c));
+const lineOf=p=>p==='r'?'Igora Royal':'Igora Vibrance';
+function catStock(p,code){const sh=SHADES.shade(code);return STOCK.find(x=>x.line===lineOf(p)&&(x.shade===sh.code||x.shade===code.replace('*','')))}
+const hx2=h=>{if(!h)return [233,228,220];if(h.length===4)h='#'+[...h.slice(1)].map(x=>x+x).join('');return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16))};
+const mixc=(a,b,w)=>{const A=hx2(a),B=hx2(b);return '#'+A.map((v,i)=>Math.round(v*(1-w)+B[i]*w).toString(16).padStart(2,'0')).join('')};
+let LKSEQ=0;
+function hairLock(col,seed,big){const id='lk'+(LKSEQ++);let h=2166136261;for(const ch of seed)h=Math.imul(h^ch.charCodeAt(0),16777619);
+  const R=()=>{h=Math.imul(h^(h>>>15),2246822507);h=Math.imul(h^(h>>>13),3266489909);h^=h>>>16;return (h>>>0)/4294967296};
+  const clear=!col,c=col||'#e9e4dc',dk=mixc(c,'#000000',.28),dk2=mixc(c,'#000000',.12),lt=mixc(c,'#ffffff',.22),lt2=mixc(c,'#ffffff',.4);
+  const shape='M8 18 L52 18 C53.5 70 53 118 48 150 Q41 163 30 158 Q19 163 12 150 C7 118 6.5 70 8 18 Z';let st='';const N=big?40:22;
+  if(!clear)for(let i=0;i<N;i++){const x0=8+i*44/(N-1)+(R()-.5)*1.2,xe=30+(x0-30)*.72,w=(R()-.5)*5,sc=[dk,dk2,lt,lt2,c,c,lt][Math.floor(R()*7)];
+    st+=`<path d="M${x0.toFixed(1)} 18 C${(x0+w).toFixed(1)} 62 ${(x0*.86+4.2-w*.6).toFixed(1)} 112 ${xe.toFixed(1)} 160" stroke="${sc}" stroke-width="${(.5+R()*1.1).toFixed(2)}" fill="none" opacity="${(.25+R()*.4).toFixed(2)}"/>`}
+  return `<svg viewBox="0 0 60 166" aria-hidden="true"><defs><clipPath id="${id}c"><path d="${shape}"/></clipPath>
+<linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dk}"/><stop offset=".18" stop-color="${c}"/><stop offset=".55" stop-color="${mixc(c,'#ffffff',.08)}"/><stop offset="1" stop-color="${dk2}"/></linearGradient>
+<linearGradient id="${id}h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity="${clear?'.5':'.32'}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset=".3" stop-color="#000" stop-opacity="0"/><stop offset=".7" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></linearGradient>
+${clear?`<pattern id="${id}p" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#fff"/><rect width="4" height="4" fill="#ddd"/><rect x="4" y="4" width="4" height="4" fill="#ddd"/></pattern>`:''}</defs>
+<g clip-path="url(#${id}c)">${clear?`<rect width="60" height="166" fill="url(#${id}p)"/><rect width="60" height="166" fill="#fff" opacity=".45"/>`:`<rect width="60" height="166" fill="url(#${id}g)"/>${st}`}
+<rect y="44" width="60" height="38" fill="url(#${id}h)"/><rect width="60" height="166" fill="url(#${id}s)"/></g>
+${clear?`<path d="${shape}" fill="none" stroke="#bbb" stroke-width=".8"/>`:''}
+<rect x="6" y="3" width="48" height="17" rx="2.5" fill="#1d1d1f"/><rect x="6" y="3" width="48" height="5" rx="2.5" fill="#fff" opacity=".12"/><circle cx="30" cy="11.5" r="2.2" fill="#555"/></svg>`}
+function catItems(p){const d=SHADES.DATA.find(x=>x.p===p);return d.groups.map(([g,codes])=>[g,codes.map(raw=>({raw,chk:raw.endsWith('*'),sh:SHADES.shade(raw)}))])}
+function catalogPage(){
+  $('#app').innerHTML=`<main class="page sub-page cat-page">
+   <header class="bar rise">${navBtns('')}<div class="bar-title"><div class="eyebrow">Schwarzkopf</div><h1>Colour <em>catalog</em></h1></div></header>
+   <div class="seg cat-seg rise" id="cat-t" style="animation-delay:.03s"><button class="seg-b${CATF.t==='r'?' on':''}" data-catt="r">Igora Royal</button><button class="seg-b${CATF.t==='v'?' on':''}" data-catt="v">Igora Vibrance</button><i class="seg-ink"></i></div>
+   <label class="search glass rise" style="animation-delay:.05s">${IC.search}<input id="catq" type="search" placeholder="Search: 7-1, ash, chocolate…" value="${esc(CATF.q)}" autocomplete="off" aria-label="Search shades"></label>
+   <div class="cat-chips rise" style="animation-delay:.07s"><button class="chip${CATF.fav?' on':''}" data-catf="fav">★ My favourites</button><button class="chip${CATF.have?' on':''}" data-catf="have">In my stock</button></div>
+   <div id="cat-list"></div>
+   <p class="muted cat-foot">Colours are drawn by the app from the shade number: close, not exact. Check the real swatch book before a client’s colour.</p>
+  </main>`;requestAnimationFrame(()=>inkSeg('#cat-t'));drawCat()}
+function drawCat(){const box=$('#cat-list');if(!box)return;const p=CATF.t,q=fold(CATF.q.trim()),d=SHADES.DATA.find(x=>x.p===p);let h=`<p class="muted cat-note">${esc(d.note)}</p>`,n=0;
+  for(const [g,items] of catItems(p)){const l=items.filter(({raw,sh})=>(!q||fold(sh.code+' '+sh.name+' '+g).includes(q))&&(!CATF.fav||isFav(p,sh.code))&&(!CATF.have||catStock(p,raw)));if(!l.length)continue;n+=l.length;
+    h+=`<section class="cat-g"><h3>${esc(g)}</h3><div class="cat-grid">${l.map(({raw,chk,sh})=>{const s=catStock(p,raw),f=isFav(p,sh.code);
+      return `<button class="cat-c press" data-cats="${esc(raw)}"><span class="cat-lk">${hairLock(sh.col,sh.code+sh.name)}</span>${f?'<i class="cat-star">★</i>':''}<b>${esc(sh.code)}</b><small>${esc(sh.name)}</small>${s?(+s.qty>0?`<em class="cat-have">${esc(fmtQty(s))} in stock</em>`:`<em class="cat-out">${SHOP.some(i=>i.sid===s.id&&!i.done)?'on shopping list':'out of stock'}</em>`):chk?'<em class="cat-chk">check if sold in Canada</em>':''}</button>`}).join('')}</div></section>`}
+  box.innerHTML=n?h:`<div class="empty glass"><p>${CATF.fav?'No favourites yet. Open a shade and tap the star.':CATF.have?'None of these shades are in your stock.':'No shade matches.'}</p></div>`}
+function fmtQty(x){const q=Math.round((+x.qty||0)*100)/100;return q+(x.size==='60 ml'?(q===1?' tube':' tubes'):'')}
+function catShade(raw){const p=CATF.t,sh=SHADES.shade(raw),chk=raw.endsWith('*'),s=catStock(p,raw),f=isFav(p,sh.code),d=SHADES.DATA.find(x=>x.p===p);
+  const grp=(d.groups.find(([,c])=>c.includes(raw))||[''])[0],ratio=/12-/.test(grp)?'1:2 · Oil Developer 9 or 12 %':p==='r'?'1:1 · Oil Developer 3, 6, 9 or 12 %':'1:1 · Activator 1.9 % or 4 %';
+  const onList=s&&SHOP.some(i=>i.sid===s.id&&!i.done);
+  openSheet(`<div class="sheet-head"><div><div class="eyebrow">${esc(lineOf(p))}</div><h2>${esc(sh.code)}</h2></div><button class="close" data-close aria-label="Close">${IC.close}</button></div>
+   <div class="sheet-scroll cat-sh"><div class="cat-big">${hairLock(sh.col,sh.code+sh.name,true)}</div>
+    <div class="cat-info"><h3>${esc(sh.name)}</h3><p class="muted">${esc(grp)}</p>
+     <div class="cat-row"><span>Tube</span><b>60 ml</b></div><div class="cat-row"><span>Mix</span><b>${esc(ratio)}</b></div>
+     <div class="cat-row"><span>In my stock</span><b>${s?esc(fmtQty(s))+(onList?' · on shopping list':''):'No'}</b></div>
+     ${chk?'<p class="cat-warn">Not in every official chart: check it is sold in Canada before you order.</p>':''}
+     <div class="cat-acts">
+      <button class="btn glassy press" data-catfav="${esc(raw)}">${f?'★ Remove favourite':'☆ Add to favourites'}</button>
+      ${s?`<button class="btn glassy press" data-catopen="${esc(s.id)}">${IC.stock}<span>Open in stock</span></button>`:`<button class="btn glassy press" data-catadd="${esc(raw)}">${IC.plus}<span>Add to stock</span></button>`}
+      ${onList?'':`<button class="btn gold press" data-catbuy="${esc(raw)}">${IC.cart}<span>Add to shopping list</span></button>`}
+     </div></div></div>`,{label:'Shade'})}
+async function catNewStock(raw,qty){const p=CATF.t,sh=SHADES.shade(raw),line=lineOf(p);
+  const x={id:uid(),cat:p==='r'?'colors':'toner',brand:'Schwarzkopf',name:`${line} ${sh.code}`,line,shade:sh.code,size:'60 ml',qty,min:0,cost:'',supplier:'',notes:'',updated:TODAY};
+  await DB.put('stock',x);STOCK.push(x);await logStock(x,`New product added from the catalog · ${qty} in stock`);return x}
+async function catAdd(raw){if(catStock(CATF.t,raw))return;await catNewStock(raw,1);closeSheet();toast('Added to stock · 1 tube · tap it in Stock to change');drawCat()}
+async function catBuy(raw){let s=catStock(CATF.t,raw);if(!s)s=await catNewStock(raw,0);await addShop(s,'Picked from the catalog');closeSheet();toast('Added to your shopping list');drawCat()}
+async function catFav(raw){const k=catKey(CATF.t,SHADES.shade(raw).code);CATFAV=CATFAV.includes(k)?CATFAV.filter(x=>x!==k):[...CATFAV,k];await DB.put('meta',{k:'catFav',v:CATFAV});closeSheet();toast(CATFAV.includes(k)?'Added to favourites ★':'Removed from favourites');drawCat()}
 /* ================= search everything ================= */
 const fold=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function hit(text,q){const f=fold(text),i=f.indexOf(q);if(i<0)return null;const t=String(text),a=Math.max(0,i-28),b=Math.min(t.length,i+q.length+40);
   return (a?'…':'')+esc(t.slice(a,i))+'<mark>'+esc(t.slice(i,i+q.length))+'</mark>'+esc(t.slice(i+q.length,b))+(b<t.length?'…':'')}
-const PAGES=[['Clients','clients','go'],['Appointments','appts','go'],['Leads','leads','go'],['Settings','settings','go'],['History','history','go'],['Reports','reports','go'],['Display','display','go'],['Backup & restore','backup','go'],['Password','security','go'],['Online copy','online','go'],['Services & prices','services','go'],['Stock','stock','go'],['Shopping list','shop','go'],['Shop · sell a product','sell','go'],['Money','money','go'],['Catalogs','catalog','tile']];
+const PAGES=[['Clients','clients','go'],['Appointments','appts','go'],['Leads','leads','go'],['Settings','settings','go'],['History','history','go'],['Reports','reports','go'],['Display','display','go'],['Backup & restore','backup','go'],['Password','security','go'],['Online copy','online','go'],['Services & prices','services','go'],['Stock','stock','go'],['Shopping list','shop','go'],['Shop · sell a product','sell','go'],['Money','money','go'],['Colour catalog','catalog','go']];
 const INC=Symbol('inc');String.prototype[INC]=function(q){return q.split(/\s+/).filter(Boolean).every(w=>this.includes(w))};
 function gsearch(raw){const q=fold(raw.trim()),qd=digits(raw);if(!q)return '';const out=[];
   const pg=PAGES.filter(([n])=>fold(n).startsWith(q));
@@ -2085,5 +2154,5 @@ applyDisplay();
 (async()=>{await DB.open();const SEEDOK=IS_LOCAL&&!OC.sess;{const d=await DB.get('meta','ocDirty');if(d&&OC.sess)for(const k of d.v||[])OC.dirty.set(k,++OC.n)}if(SEEDOK)await seedDemo();await loadClients();
   for(const [i,c] of CLIENTS.entries())if(c.demo&&c.target===undefined)await DB.put('clients',{...c,target:String(Math.min(10,(+c.natural||5)+2+i%3)),language:['French','English','French','Arabic','Romanian'][i%5]});
   for(const [i,c] of CLIENTS.entries())if(c.demo&&c.language&&!LANGS.includes(c.language))await DB.put('clients',{...c,language:LANGS[i%3]});
-  await loadClients();if(SEEDOK)await seedAppts();await loadAppts();if(SEEDOK)await seedLeads();await loadLeads();await loadServices();if(SEEDOK)await seedStock();await loadStock();if(!IS_LOCAL&&!OC.sess)await ocGate();else if(!getLock()||!getLock().hash)await showSetup();else if(!sessionStorage.getItem('miha-open'))await showLock();if(OC.sess){if(sessionStorage.getItem('miha-oc-full')){sessionStorage.removeItem('miha-oc-full');ocAfterRestore()}else ocSoon(1200)}render();if(sessionStorage.getItem('miha-restored')){sessionStorage.removeItem('miha-restored');setTimeout(()=>toast('Backup restored'),600)}})();
+  await loadClients();if(SEEDOK)await seedAppts();await loadAppts();if(SEEDOK)await seedLeads();await loadLeads();await loadServices();if(SEEDOK)await seedStock();await loadStock();await loadCatFav();if(!IS_LOCAL&&!OC.sess)await ocGate();else if(!getLock()||!getLock().hash)await showSetup();else if(!sessionStorage.getItem('miha-open'))await showLock();if(OC.sess){if(sessionStorage.getItem('miha-oc-full')){sessionStorage.removeItem('miha-oc-full');ocAfterRestore()}else ocSoon(1200)}render();if(sessionStorage.getItem('miha-restored')){sessionStorage.removeItem('miha-restored');setTimeout(()=>toast('Backup restored'),600)}})();
 })();

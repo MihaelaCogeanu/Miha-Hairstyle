@@ -467,6 +467,14 @@ document.addEventListener('click',async e=>{
   if(t.closest('[data-bill]'))return billForm();
   const btm=t.closest('[data-btm]');if(btm){BF.taxMode=btm.dataset.btm;BF.gstMan='';BF.qstMan='';$$('#btm .chip').forEach(c=>c.classList.toggle('on',c===btm));billTot();return}
   if(t.closest('[data-unpaid]'))return unpaidSheet();
+  if(t.closest('[data-kits]')){RS={list:[],except:'',mode:'book'};return kitsSheet()}
+  if(t.closest('[data-kitnew]'))return kitForm('');
+  {const b=t.closest('[data-kitedit]');if(b)return kitForm(b.dataset.kitedit)}
+  if(t.closest('[data-kitback]')){RS={list:[],except:'',mode:'book'};return kitsSheet()}
+  {const b=t.closest('[data-kitdel]');if(b)return delKit(b.dataset.kitdel)}
+  {const b=t.closest('[data-kitsvc]');if(b){const n=b.dataset.kitsvc;KF.svc=KF.svc.includes(n)?KF.svc.filter(x=>x!==n):[...KF.svc,n];b.classList.toggle('on',KF.svc.includes(n));return}}
+  {const b=t.closest('[data-rkit]');if(b)return addKitTo(b.dataset.rkit)}
+  {const b=t.closest('[data-ssmv]');if(b){const x=ST(b.dataset.ssmv);if(!x)return;x.cat='retail';if(!x.shopCat)x.shopCat=defShopCat(x);await DB.put('stock',{...x});await logStock(x,'Moved to Retail');b.outerHTML='<span class="ss-rt">In Retail</span>';return toast(`${x.name} moved to Retail`)}}
   {const b=t.closest('[data-catt]');if(b){CATF.t=b.dataset.catt;document.querySelectorAll('#cat-t .seg-b').forEach(x=>x.classList.toggle('on',x===b));inkSeg('#cat-t');return drawCat()}}
   {const b=t.closest('[data-catf]');if(b){const k=b.dataset.catf;CATF[k]=!CATF[k];b.classList.toggle('on',CATF[k]);return drawCat()}}
   {const b=t.closest('[data-cats]');if(b)return catShade(b.dataset.cats)}
@@ -514,7 +522,7 @@ document.addEventListener('click',async e=>{
   const fq=t.closest('[data-fq]');if(fq){const [n,d]=fq.dataset.fq.split('|'),i=$(`#stf [name=${n}]`);i.value=Math.max(0,Math.round(((+i.value||0)+ +d)*10)/10);return}
   const sti=t.closest('[data-stitem]');if(sti){if($('#gs-res')&&t.closest('#gs-res')){hideGs(true);const id=sti.dataset.stitem;go('stock');return setTimeout(()=>stockForm(id),650)}return stockForm(sti.dataset.stitem)}
   if(t.closest('[data-stnew]'))return stockForm(null);
-  const scc=t.closest('#stf [data-chips="cat"] .chip');if(scc){$$('.chip',scc.parentNode).forEach(c=>c.classList.toggle('on',c===scc));$('#stf [name=cat]').value=scc.dataset.v;$('#stf .shade-f').hidden=!SHADE_CATS.includes(scc.dataset.v);return}
+  const scc=t.closest('#stf [data-chips="cat"] .chip');if(scc){$$('.chip',scc.parentNode).forEach(c=>c.classList.toggle('on',c===scc));$('#stf [name=cat]').value=scc.dataset.v;$('#stf .shade-f').hidden=!SHADE_CATS.includes(scc.dataset.v);$('#stf .retail-f').hidden=scc.dataset.v!=='retail';return}
   if(t.closest('[data-skw]'))return skSheet();
   if(t.closest('[data-stock-low]')){SF.c='low';SF.q='';return go('stock')}
   const stc=t.closest('[data-stc]');if(stc){SF.c=stc.dataset.stc;drawStock();stc.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'});return}
@@ -563,7 +571,7 @@ document.addEventListener('click',async e=>{
   const apw=t.closest('[data-apwk]');if(apw){AP.wk0=addDays(AP.wk0,+apw.dataset.apwk);AP.day=addDays(AP.day,+apw.dataset.apwk);drawAppts();return}
   const tln=t.closest('.tline');if(tln&&!t.closest('[data-appt]')){const r=tln.getBoundingClientRect(),m=Math.round(((e.clientY-r.top)/+tln.dataset.px+ +tln.dataset.lo)/15)*15;return apptForm(null,{date:AP.day,start:Math.max(420,Math.min(1260,m))})}
   const cf=t.closest('[data-confirm]');if(cf){const a=A(cf.dataset.confirm);a.status='confirmed';await putAppt(a,'Marked as confirmed');return apptSheet(a.id)}
-  const co=t.closest('[data-checkout]');if(co){const box=$('#co');box.innerHTML=checkoutHTML(A(co.dataset.checkout));box.dataset.id=co.dataset.checkout;RS={list:(A(co.dataset.checkout).lastUsed||A(co.dataset.checkout).reserve||[]).map(r=>({...r})),except:co.dataset.checkout,mode:'use'};drawRsv();$('.ad-acts').hidden=true;box.scrollIntoView({behavior:'smooth',block:'center'});return}
+  const co=t.closest('[data-checkout]');if(co){const box=$('#co');box.innerHTML=checkoutHTML(A(co.dataset.checkout));box.dataset.id=co.dataset.checkout;RS={list:A(co.dataset.checkout).lastUsed?A(co.dataset.checkout).lastUsed.map(r=>({...r})):withKits(A(co.dataset.checkout).reserve||[],A(co.dataset.checkout)),except:co.dataset.checkout,mode:'use'};drawRsv();$('.ad-acts').hidden=true;box.scrollIntoView({behavior:'smooth',block:'center'});return}
   if(t.closest('[data-co-x]')){$('#co').innerHTML='';$('.ad-acts').hidden=false;return}
   const ea=t.closest('[data-edit-appt]');if(ea)return apptForm(ea.dataset.editAppt);
   const ca=t.closest('[data-cancel-appt]');if(ca){const a=A(ca.dataset.cancelAppt);if(a.status==='done'&&!await ask('Undo the check-out?','The products used go back to stock and the payment is removed.','Undo check-out',true))return;if(await ask('Cancel this appointment?',`${esc(nameOf(a))} · ${dayWord(a.date)} ${tplain(a.start)}. It stays in her history as cancelled.`,'Cancel appointment',true,'Keep it')){if(a.status==='done')await undoDone(a);a.status='cancelled';await putAppt(a,'Appointment cancelled');closeSheet()}return}
@@ -600,7 +608,7 @@ document.addEventListener('input',e=>{
   const sf=e.target.dataset&&e.target.dataset.sf;if(sf){const r=e.target.closest('.svrow'),x=SVCS.find(y=>y.id===r.dataset.sid);x[sf]=sf==='price'?e.target.value:e.target.value;saveServices();
     if(sf==='name'){const n=x.name.trim(),dup=n&&SVCS.filter(y=>(y.name||'').trim().toLowerCase()===n.toLowerCase()).length>1;r.classList.toggle('bad',!n||dup);let w=$('.svwarn',r);if(!n||dup){if(!w){r.insertAdjacentHTML('beforeend','<div class="svwarn"></div>');w=$('.svwarn',r)}w.textContent=!n?'Write a name, or delete this line.':'This name is already in the list.'}else if(w)w.remove();const h=$('.svc-page h1 .n');if(h)h.textContent=SVCS.filter(y=>(y.name||'').trim()).length}}
   if(e.target.closest&&e.target.closest('#cof'))coSums();
-  if(e.target.dataset&&e.target.dataset.ramt!==undefined){const i=+e.target.dataset.ramt,r=RS.list[i];if(r){r.amt=e.target.value;const [cls,info]=rsvInfo(r),el=$(`.rrow[data-ri="${i}"] .rinfo`);if(el){el.className='rinfo '+cls;el.textContent=info}}}
+  if(e.target.dataset&&e.target.dataset.ramt!==undefined){const i=+e.target.dataset.ramt,r=RS.list[i];if(r){r.amt=e.target.value;drawKitCost();const [cls,info]=rsvInfo(r),el=$(`.rrow[data-ri="${i}"] .rinfo`);if(el){el.className='rinfo '+cls;el.textContent=info}}}
   if(e.target.id==='rq')drawRres();
   if(e.target.id==='saq')drawSares();
   if(e.target.id==='sellq'){SELLF.q=e.target.value;drawSell();return}
@@ -650,6 +658,7 @@ document.addEventListener('submit',async e=>{if(e.target.id==='lf'){e.preventDef
   if(e.target.id==='wf'){e.preventDefault();return saveWaste(e.target)}
   if(e.target.id==='ef'){e.preventDefault();return saveExpense(e.target)}
   if(e.target.id==='ocf'){e.preventDefault();return ocConnect(e.target)}
+  if(e.target.id==='kitf'){e.preventDefault();return saveKit(e.target)}
   if(e.target.id==='sellf'){e.preventDefault();return saveSale(e.target)}
   if(e.target.id==='ssf'){e.preventDefault();return saveSellSet(e.target)}
   if(e.target.id==='sof'){e.preventDefault();const f=e.target,n=f.name.value.trim(),pr=+f.price.value,q=Math.max(1,+f.qty.value||1);if(!n||!(pr>0)){$('#soerr').textContent='Write what it is and its price.';return}CART.push({sid:null,name:n,qty:q,price:pr});closeSheet();toast(`${n} added to the sale`);drawCartBar();return}
@@ -1091,7 +1100,7 @@ function servicesPage(){
    <button class="btn glassy press sv-add2 rise" data-sadd>${IC.plus}<span>Add a service</span></button>
   </main>`}
 /* ================= STOCK ================= */
-const SCAT=[['colors','Permanent colors','tube'],['toner','Toner','drop'],['bleach','Bleach','powder'],['developer','Developer','bottle'],['care','Shampoo & conditioner','pump'],['styling','Sprays & serums','spray'],['treat','Treatments','jar'],['other','Others','box']];
+const SCAT=[['colors','Permanent colors','tube'],['toner','Toner','drop'],['bleach','Bleach','powder'],['developer','Developer','bottle'],['care','Shampoo & conditioner','pump'],['styling','Sprays & serums','spray'],['treat','Treatments','jar'],['other','Others','box'],['retail','Retail','cart']];
 const SCN=Object.fromEntries(SCAT.map(([k,n])=>[k,n])),SCI=Object.fromEntries(SCAT.map(([k,,i])=>[k,i]));
 const SHADE_CATS=['colors','toner'];
 let STOCK=[];const SF={q:'',c:'all'};
@@ -1141,7 +1150,7 @@ function stockPage(){
    <header class="bar rise">${navBtns('')}<div class="bar-title"><div class="eyebrow">Your products</div><h1>Stock <span class="n" id="st-n">${STOCK.length}</span></h1></div>
     <button class="btn glassy add press" data-skw>${IC.tube}<span>Add from Schwarzkopf</span></button><button class="btn gold add press" data-stnew>${IC.plus}<span>Add product</span></button></header>
    <label class="search glass rise" style="animation-delay:.04s">${IC.search}<input id="st-q" type="search" placeholder="Search product, shade, brand…" value="${esc(SF.q)}" autocomplete="off" aria-label="Search stock"></label>
-   <div class="st-acts rise" style="animation-delay:.06s"><button class="btn glassy press" data-go="shop">${IC.cart}<span>Shopping list${shopOpen().length?` · ${shopOpen().length}`:''}</span></button><button class="btn glassy press" data-bill>${IC.receipt}<span>Enter a bill</span></button><button class="btn glassy press" data-wastenew>${IC.waste}<span>Record waste</span></button></div>
+   <div class="st-acts rise" style="animation-delay:.06s"><button class="btn glassy press" data-go="shop">${IC.cart}<span>Shopping list${shopOpen().length?` · ${shopOpen().length}`:''}</span></button><button class="btn glassy press" data-bill>${IC.receipt}<span>Enter a bill</span></button><button class="btn glassy press" data-wastenew>${IC.waste}<span>Record waste</span></button><button class="btn glassy press" data-kits>${IC.jar}<span>Kits${KITS.length?` · ${KITS.length}`:''}</span></button></div>
    ${draftsHTML(.065)}
    <div class="catbar rise" style="animation-delay:.07s" id="st-c"></div>
    <div id="st-list"></div>
@@ -1164,7 +1173,8 @@ function stockForm(id,preset={}){const x=id?{...ST(id)}:{cat:SF.c!=='all'&&SF.c!
    <div class="fgroup"><div class="ftitle">Category</div><div class="chips" data-chips="cat">${SCAT.map(([k,n])=>`<button type="button" class="chip${x.cat===k?' on':''}" data-v="${k}">${n}</button>`).join('')}<input type="hidden" name="cat" value="${x.cat}"></div></div>
    <div class="fgroup"><div class="ftitle">Product</div>${fld('name','Product name *',x.name)}
     <div class="two">${fld('brand','Brand',x.brand)}${fld('size','Size, e.g. 60 ml',x.size)}</div>
-    <div class="shade-f"${SHADE_CATS.includes(x.cat)?'':' hidden'}>${fld('shade','Shade number, e.g. 7-1',x.shade)}<div class="shade-prev" id="shp"></div></div></div>
+    <div class="shade-f"${SHADE_CATS.includes(x.cat)?'':' hidden'}>${fld('shade','Shade number, e.g. 7-1',x.shade)}<div class="shade-prev" id="shp"></div></div>
+    <div class="retail-f"${x.cat==='retail'?'':' hidden'}><p class="fhint">Retail = products you sell to clients. They show in your Shop.</p><div class="two">${fld('sell','Selling price $ *',x.sell||'','number','inputmode="decimal" step="any"')}<label class="sel-f"><span class="flabel">Shop shelf</span><select class="set-sel" name="shopCat">${SHOPCAT.map(([k,n])=>`<option value="${k}"${(x.shopCat||'haircare')===k?' selected':''}>${n}</option>`).join('')}</select></label></div></div></div>
    <div class="fgroup"><div class="ftitle">How many</div>
     <div class="two"><div class="qbig"><span class="flabel">In stock now</span><div class="qty lg"><button type="button" class="qb press" data-fq="qty|-1" aria-label="One less">${IC.minus}</button><input name="qty" type="number" inputmode="decimal" step="any" min="0" value="${esc(x.qty)}" aria-label="In stock now"><button type="button" class="qb press" data-fq="qty|1" aria-label="One more">${IC.plus}</button></div></div>
      <div class="qbig"><span class="flabel">Minimum amount</span><div class="qty lg"><button type="button" class="qb press" data-fq="min|-1" aria-label="Lower">${IC.minus}</button><input name="min" type="number" inputmode="decimal" step="any" min="0" value="${esc(x.min)}" aria-label="Minimum amount"><button type="button" class="qb press" data-fq="min|1" aria-label="Higher">${IC.plus}</button></div></div></div>
@@ -1178,6 +1188,7 @@ function stockForm(id,preset={}){const x=id?{...ST(id)}:{cat:SF.c!=='all'&&SF.c!
 function drawShadePrev(){const f=$('#stf'),b=$('#shp');if(!f||!b)return;const v=f.shade.value.trim();if(!v){b.innerHTML='';return}const sh=SHADES.shade(v);b.innerHTML=sh.name?`<span class="sw" style="--c:${sh.col||'transparent'}"></span><span>${esc(sh.name)}</span>`:'<span class="muted">Not a shade number I know. That’s fine, it saves as you wrote it.</span>'}
 async function saveStock(f){const fd=Object.fromEntries(new FormData(f)),id=f.dataset.id;if(!fd.name.trim()){$('#sterr').textContent='Write the product name.';$('[name=name]',f).focus();return}
   const old=id?ST(id):null;const x={...(old||{}),id:id||uid(),cat:fd.cat,name:fd.name.trim(),brand:fd.brand.trim(),size:fd.size.trim(),shade:SHADE_CATS.includes(fd.cat)?fd.shade.trim():'',qty:Math.max(0,+fd.qty||0),min:Math.max(0,+fd.min||0),cost:fd.cost,supplier:fd.supplier.trim(),notes:fd.notes.trim(),updated:TODAY};
+  if(fd.cat==='retail'){if(!(+fd.sell>0)){$('#sterr').textContent='Write the selling price for this retail product.';$('[name=sell]',f).focus();return}x.forSale=true;x.sell=+fd.sell;x.shopCat=fd.shopCat||'haircare'}
   if(!old)x.line='';await DB.put('stock',x);if(!old)logStock(x,`New product added · ${qfmt(x.qty)} in stock`);else if((+old.qty||0)!==x.qty)logStock(x,`Count changed ${qfmt(+old.qty||0)} → ${qfmt(x.qty)} (edited)`);else logStock(x,'Product details edited');if(old)Object.assign(old,x);else STOCK.push(x);closeSheet();toast(old?'Saved':`${x.name} added`);
   if(R.view==='stock'){drawStock();setTimeout(()=>{const r=$(`.strow[data-sid="${x.id}"]`);if(r){scrollToEl(r);r.classList.add('flash')}},120)}else go('stock')}
 const scrollToEl=el=>{const r=el.getBoundingClientRect();scrollTo({top:scrollY+r.top-innerHeight/2+r.height/2,behavior:'smooth'})};
@@ -1331,8 +1342,16 @@ function rangeOf(k){const y=today.getFullYear(),m=today.getMonth(),pad=d=>iso(d)
 function moneyFor(k){const [a,b]=rangeOf(k),inR=d=>d>=a&&d<=b;const done=APPTS.filter(x=>x.status==='done'&&inR(x.date));
   const services=done.reduce((t,x)=>t+(+x.price||0),0),tips=done.reduce((t,x)=>t+(+x.tip||0),0),sl=SALES.filter(x=>inR(x.date)),shop=sl.reduce((t,x)=>t+(+x.total||0),0),income=services+tips+shop;
   const bills=BILLS.filter(x=>inR(x.date)),purchases=bills.reduce((t,x)=>t+(+x.total||0),0),exps=EXPS.filter(x=>inR(x.date)),other=exps.reduce((t,x)=>t+(+x.amount||0),0),wl=WASTE.filter(x=>inR(x.date)),waste=wl.reduce((t,x)=>t+(+x.value||0),0);
-  const used=done.reduce((t,x)=>t+(x.used||[]).reduce((s,r)=>{const p=ST(r.sid);return s+(p?(+r.amt||0)/unitOf(p).per*(+p.cost||0):0)},0),0);
-  return {income,services,tips,shop,sl,visits:done.length,purchases,other,spent:purchases+other,waste,used,profit:income-purchases-other,bills,exps,wl}}
+  const P=profitIn(inR);
+  return {income,services,tips,shop,sl,visits:done.length,purchases,other,spent:purchases+other,waste,used:P.used,shopCost:P.shopCost,svcP:P.svcP,shopP:P.shopP,profit:P.profit,bills,exps,wl}}
+/* profit = (what clients paid − products used on them) + (shop sales − what those products cost you) − expenses − waste.
+   Product purchase bills are not taken off: they become stock, and count when used or sold. */
+function profitIn(inR){const done=APPTS.filter(x=>x.status==='done'&&inR(x.date)),sl=SALES.filter(x=>inR(x.date));
+  const services=done.reduce((t,x)=>t+(+x.price||0),0),tips=done.reduce((t,x)=>t+(+x.tip||0),0),shop=sl.reduce((t,x)=>t+(+x.total||0),0);
+  const used=done.reduce((t,x)=>t+useCost(x),0),shopCost=sl.reduce((t,x)=>t+(x.lines||[]).reduce((s2,l)=>s2+(+l.cost||0)*(+l.qty||0),0),0);
+  const other=EXPS.filter(x=>inR(x.date)).reduce((t,x)=>t+(+x.amount||0),0),waste=WASTE.filter(x=>inR(x.date)).reduce((t,x)=>t+(+x.value||0),0),purchases=BILLS.filter(x=>inR(x.date)).reduce((t,x)=>t+(+x.total||0),0);
+  const svcP=services+tips-used,shopP=shop-shopCost;
+  return {done,sl,services,tips,shop,sales:services+tips+shop,used,shopCost,svcP,shopP,other,waste,purchases,profit:svcP+shopP-other-waste}}
 let MP='month';
 function moneyPage(){const m=moneyFor(MP),sv=stockValue(),noCost=STOCK.filter(x=>!(+x.cost)).length;
   const ent=[...m.bills.map(b=>({d:b.date,k:'bill',id:b.id,t:`Purchase bill${b.supplier?' · '+b.supplier:''}`,s:`${b.lines.length} product${b.lines.length>1?'s':''}`,v:-b.total,ic:IC.receipt})),
@@ -1341,12 +1360,13 @@ function moneyPage(){const m=moneyFor(MP),sv=stockValue(),noCost=STOCK.filter(x=
    <header class="bar rise">${navBtns('')}<div class="bar-title"><div class="eyebrow">Your business</div><h1>Money</h1></div></header>
    <div class="seg rise" id="mp-s" style="animation-delay:.03s">${[['month','This month'],['last','Last month'],['year','This year'],['all','All time']].map(([k,l])=>`<button class="seg-b${MP===k?' on':''}" data-mp="${k}">${l}</button>`).join('')}<i class="seg-ink"></i></div>
    <section class="mbig rise" style="animation-delay:.06s">
-    <div class="glass mb"><span class="k">Made</span><b>${money2(m.income)}</b><small>${m.visits} appointment${m.visits===1?'':'s'}${m.tips?` · ${money2(m.tips)} tips`:''}${m.shop?` · ${money2(m.shop)} shop`:''}</small></div>
-    <div class="glass mb"><span class="k">Spent</span><b>${money2(m.spent)}</b><small>${money2(m.purchases)} products · ${money2(m.other)} other</small></div>
-    <div class="glass mb profit ${m.profit<0?'neg':''}"><span class="k">Profit</span><b>${money2(m.profit)}</b><small>Made − Spent</small></div>
-    <div class="glass mb"><span class="k">Wasted</span><b>${money2(m.waste)}</b><small>product thrown away</small></div>
-    <div class="glass mb"><span class="k">Products used</span><b>${money2(m.used)}</b><small>on clients, at cost</small></div>
+    <div class="glass mb"><span class="k">Total sales</span><b>${money2(m.income)}</b><small>${m.visits} appointment${m.visits===1?'':'s'}${m.tips?` · ${money2(m.tips)} tips`:''} · ${money2(m.shop)} shop</small></div>
+    <div class="glass mb profit ${m.profit<0?'neg':''}"><span class="k">Profit</span><b>${money2(m.profit)}</b><small>services + shop profit${m.other||m.waste?' − expenses & waste':''}</small></div>
+    <div class="glass mb"><span class="k">Services profit</span><b class="${m.svcP<0?'negv':''}">${money2(m.svcP)}</b><small>${money2(m.services+m.tips)} paid − ${money2(m.used)} products used</small></div>
+    <div class="glass mb"><span class="k">Shop profit</span><b class="${m.shopP<0?'negv':''}">${money2(m.shopP)}</b><small>${money2(m.shop)} sold − ${money2(m.shopCost)} cost</small></div>
+    <div class="glass mb"><span class="k">Expenses</span><b>${money2(m.other)}</b><small>${m.waste?`+ ${money2(m.waste)} thrown away`:'rent, tools… not products'}</small></div>
     <div class="glass mb"><span class="k">Stock value</span><b>${money2(sv)}</b><small>${noCost?`${noCost} product${noCost>1?'s have':' has'} no cost yet`:'what’s on your shelf now'}</small></div>
+    <div class="glass mb mb-wide"><span class="k">Bought for stock</span><b>${money2(m.purchases)}</b><small>purchase bills · not taken off the profit: it counts when you use or sell the product</small></div>
    </section>
    <div class="m-acts rise" style="animation-delay:.09s"><button class="btn glassy press" data-gosell>${IC.cart}<span>Sell</span></button><button class="btn glassy press" data-bill>${IC.receipt}<span>Purchase bill</span></button><button class="btn glassy press" data-expnew>${IC.money}<span>Expense</span></button><button class="btn glassy press" data-wastenew>${IC.waste}<span>Waste</span></button></div>
    ${draftsHTML(.11)}
@@ -1372,7 +1392,7 @@ async function delMoney(k,id){if(k==='bill'){const b=BILLS.find(x=>x.id===id);fo
 /* ================= RESERVE / USE PRODUCTS ================= */
 let RS={list:[],except:'',mode:'book'};
 function rsvInfo(r){const x=ST(r.sid);if(!x)return ['','This product was deleted from stock.'];const {u,per}=unitOf(x),have=(+x.qty||0)*per,others=reservedItems(x.id,RS.except)*per,need=+r.amt||0,after=have-others-need,min=(+x.min||0)*per;
-  let t=`${amtFmt(have,u)} in stock`;if(others)t+=` · ${amtFmt(others,u)} reserved for other bookings`;
+  let t=`${amtFmt(have,u)} in stock`;if(RS.mode==='kit')return ['',t+(need?` · enough for about ${Math.floor(have/need)} client${Math.floor(have/need)===1?'':'s'}`:'')];if(others)t+=` · ${amtFmt(others,u)} reserved for other bookings`;
   if(after<0)return ['bad',`${t} · short by ${amtFmt(-after,u)}. It goes on your shopping list.`];
   if(need&&after<=min)return ['warn',`${t} · ${amtFmt(after,u)} left after this. It goes on your shopping list.`];
   return ['',`${t}${need?` · ${amtFmt(after,u)} left after this`:''}`]}
@@ -1382,7 +1402,8 @@ function rsvRow(r,i){const x=ST(r.sid);const {u}=unitOf(x||{}),[cls,info]=rsvInf
    <button type="button" class="rx press" data-rx="${i}" aria-label="Remove">${IC.close}</button></div>`}
 function drawRsv(){const box=$('#rsv');if(!box)return;box.innerHTML=`${RS.list.map(rsvRow).join('')}
   <div class="rsearch" hidden><label class="search glass">${IC.search}<input id="rq" type="search" placeholder="Search your stock: 7-1, developer…" autocomplete="off" aria-label="Search your stock"></label><div id="rres"></div></div>
-  <button type="button" class="btn glassy press radd" data-radd>${IC.plus}<span>${RS.mode==='use'?'Add a product you used':'Reserve a product'}</span></button>`}
+  ${RS.mode!=='kit'&&KITS.length?`<div class="rkits"><span class="flabel">Add a kit</span>${KITS.map(k=>`<button type="button" class="chip press" data-rkit="${k.id}">${IC.plus}<span>${esc(k.name)}</span></button>`).join('')}</div>`:''}
+  <button type="button" class="btn glassy press radd" data-radd>${IC.plus}<span>${RS.mode==='use'?'Add a product you used':RS.mode==='kit'?'Add a product':'Reserve a product'}</span></button>`;drawKitCost()}
 function drawRres(){const box=$('#rres');if(!box)return;const q=fold(($('#rq')||{}).value||'').trim(),taken=new Set(RS.list.map(r=>r.sid));
   if(!STOCK.length){box.innerHTML='<p class="muted">No products in your stock yet. Add them on the Stock page.</p>';return}
   const l=STOCK.filter(x=>!taken.has(x.id)&&(!q||fold([x.name,x.brand,x.shade,(shadeInfo(x)||{}).name,SCN[x.cat]].join(' ')).includes(q))).sort((a,b)=>SCAT.findIndex(c=>c[0]===a.cat)-SCAT.findIndex(c=>c[0]===b.cat)||a.name.localeCompare(b.name,undefined,{numeric:true})).slice(0,8);
@@ -1496,9 +1517,10 @@ function drawReport(){const tab=RP.tab,p=rPer(),R=perRange(p),PR=prevRange(R),in
   if(tab==='overview'){const I=inc(doneIn)+shopIn(inR),IP=inc(doneP)+shopIn(inP),O=outOf(inR),OP=outOf(inP),nc=CLIENTS.filter(x=>x.createdAt&&inR(String(x.createdAt).slice(0,10))).length,ncp=CLIENTS.filter(x=>x.createdAt&&inP(String(x.createdAt).slice(0,10))).length;
     const avg=doneIn.length?I/doneIn.length:0,avgP=doneP.length?IP/doneP.length:0,W=WASTE.filter(w=>inR(w.date)).reduce((t,w)=>t+(+w.value||0),0);
     const cancel=APPTS.filter(a=>inR(a.date)&&(a.status==='cancelled'||a.status==='noshow')).length;
-    h+=`<div class="rkpis">${kpi('Money in',money2(I),delta(I,IP))}${kpi('Money out',money2(O),delta(O,OP,true,'down'))}${kpi('Profit',money2(I-O),delta(I-O,IP-OP),I-O<0?'neg':'pos')}
+    const PR=profitIn(inR),PP=profitIn(inP);
+    h+=`<div class="rkpis">${kpi('Total sales',money2(I),delta(I,IP))}${kpi('Profit',money2(PR.profit),delta(PR.profit,PP.profit),PR.profit<0?'neg':'pos')}${kpi('Services profit',money2(PR.svcP),delta(PR.svcP,PP.svcP))}${kpi('Shop profit',money2(PR.shopP),delta(PR.shopP,PP.shopP))}${kpi('Stock value now',money2(stockValue()))}
       ${kpi('Appointments done',doneIn.length,delta(doneIn.length,doneP.length))}${kpi('Average per visit',money2(avg),delta(avg,avgP))}${kpi('New clients',nc,delta(nc,ncp))}
-      ${kpi('Shop sales',money2(shopIn(inR)),delta(shopIn(inR),shopIn(inP)))}${kpi('Cancelled / no-show',cancel,'',cancel?'warnk':'')}${kpi('Wasted',money2(W),'')}${kpi('Stock value now',money2(stockValue()),'')}</div>`;
+      ${kpi('Shop sales',money2(shopIn(inR)),delta(shopIn(inR),shopIn(inP)))}${kpi('Cancelled / no-show',cancel,'',cancel?'warnk':'')}${kpi('Wasted',money2(W),'')}${kpi('Expenses',money2(PR.other),'')}</div>`;
     h+=rsec('Money in and out',vbars(bk,[{n:'In',c:'var(--gold-1)',v:per(b=>inc(doneIn.filter(a=>a.date>=b.a&&a.date<=b.b))+shopIn(d=>d>=b.a&&d<=b.b),bk)},{n:'Out',c:'var(--bad)',v:per(b=>outOf(d=>d>=b.a&&d<=b.b),bk)}]));
     const sv={};doneIn.forEach(a=>Object.entries(svcRev(a)).forEach(([s,v])=>sv[s]=(sv[s]||0)+v));
     const cl={};doneIn.forEach(a=>cl[a.clientId]=(cl[a.clientId]||0)+(+a.price||0)+(+a.tip||0));
@@ -1515,7 +1537,7 @@ function drawReport(){const tab=RP.tab,p=rPer(),R=perRange(p),PR=prevRange(R),in
     h+=`<div class="rfilters">${fchips('money.show',[['all','All'],['in','Money in'],['out','Money out']],f.show)}
       ${f.show!=='in'?fchips('money.out',[['bill','Bills'],['exp','Expenses'],['waste','Waste']],f.out,1):''}
       <div class="rf-row">${f.show!=='out'?fsel('money.pay',['E-transfer','Cash','Card'],f.pay,'Every payment type'):''}${f.show!=='in'?fsel('money.cat',EXP_CATS,f.cat,'Every expense type'):''}</div></div>`;
-    h+=`<div class="rkpis">${kpi('Money in',money2(I))}${kpi('Money out',money2(O))}${kpi(f.pay||f.cat||f.show!=='all'||f.out.length<3?'In − out shown':'Profit',money2(I-O),'',I-O<0?'neg':'pos')}${kpi('Tips',money2(tips))}${kpi('Wasted',money2(Wv))}${kpi('Entries',rows.length)}</div>`;
+    h+=`<div class="rkpis">${kpi('Money in',money2(I))}${kpi('Money out',money2(O))}${kpi(f.pay||f.cat||f.show!=='all'||f.out.length<3?'In − out shown':'Cash in − out',money2(I-O),'',I-O<0?'neg':'pos')}${kpi('Tips',money2(tips))}${kpi('Wasted',money2(Wv))}${kpi('Entries',rows.length)}</div>`;
     const sumB=(k,b)=>Math.abs(rows.filter(r=>r.k===k&&r.d>=b.a&&r.d<=b.b).reduce((t,r)=>t+r.v,0));
     h+=rsec('By time',vbars(bk,[...(f.show!=='out'?[{n:'In',c:'var(--gold-1)',v:per(b=>sumB('in',b),bk)}]:[]),...(f.show!=='in'?[{n:'Out',c:'var(--bad)',v:per(b=>sumB('out',b),bk)}]:[])]));
     const g=(fn)=>{const o={};rows.forEach(r=>{const k=fn(r);if(k)o[k]=(o[k]||0)+Math.abs(r.v)});return Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([n,v])=>({n,v}))};
@@ -1549,7 +1571,9 @@ function drawReport(){const tab=RP.tab,p=rPer(),R=perRange(p),PR=prevRange(R),in
     h+=`<div class="rfilters"><div class="rf-row">${fsel('services.svc',SVCS.filter(s=>(s.name||'').trim()).map(s=>s.name),f.svc,'Every service')}</div></div>`;
     h+=`<div class="rkpis">${kpi('Services done',N)}${kpi('Money from services',money2(R2),delta(R2,RP2))}${kpi('Average price',money2(N?R2/N:0))}</div>`;
     h+=rsec('Money from services by time',vbars(bk,[{n:'Money',c:'var(--gold-1)',v:per(b=>doneIn.filter(a=>a.date>=b.a&&a.date<=b.b).reduce((t,a)=>t+Object.entries(svcRev(a)).filter(([s])=>!f.svc||s===f.svc).reduce((x,[,v])=>x+v,0),0),bk)}]));
-    h+=`<div class="rtwo">${rsec('Money per service',hbars(names.sort((a,b)=>sv[b]-sv[a]).map(s=>({n:s,s:`${cnt[s]}× · avg ${money(sv[s]/cnt[s])}`,v:sv[s]}))))}${rsec('How often',hbars([...names].sort((a,b)=>cnt[b]-cnt[a]).map(s=>({n:s,v:cnt[s]})),v=>v+'×'))}</div>`}
+    h+=`<div class="rtwo">${rsec('Money per service',hbars(names.sort((a,b)=>sv[b]-sv[a]).map(s=>({n:s,s:`${cnt[s]}× · avg ${money(sv[s]/cnt[s])}`,v:sv[s]}))))}${rsec('How often',hbars([...names].sort((a,b)=>cnt[b]-cnt[a]).map(s=>({n:s,v:cnt[s]})),v=>v+'×'))}</div>`;
+    const pc={};doneIn.forEach(a=>{const ks=Object.keys(svcRev(a));if(!ks.length)return;const c=useCost(a)/ks.length;ks.forEach(s=>pc[s]=(pc[s]||0)+c)});
+    h+=rsec('Products used per service',hbars(names.filter(s=>pc[s]>0).sort((a,b)=>pc[b]-pc[a]).map(s=>({n:s,s:`avg ${money2(pc[s]/cnt[s])} a visit · you keep ${money2(sv[s]-pc[s])}`,v:pc[s]})),money2,'No products recorded at check-out for this period.'))}
   if(tab==='products'){const f=F;const P={};const row=id=>P[id]=P[id]||{b:0,bv:0,u:0,uv:0,w:0,wv:0};
     BILLS.filter(b=>inR(b.date)).forEach(b=>b.lines.forEach(l=>{if(!l.sid)return;const r=row(l.sid);r.b+=+l.qty||0;const gross=b.lines.reduce((t,y)=>t+(+y.qty||0)*(+y.price||0),0),kk=gross&&b.total?b.total/gross:1;r.bv+=(+l.qty||0)*(+l.price||0)*kk}));
     doneIn.forEach(a=>(a.used||[]).forEach(u=>{const x=ST(u.sid);if(!x)return;const r=row(u.sid),pr=unitOf(x).per;r.u+=+u.amt||0;r.uv+=(+u.amt||0)/pr*(+x.cost||0)}));
@@ -1578,7 +1602,8 @@ function drawReport(){const tab=RP.tab,p=rPer(),R=perRange(p),PR=prevRange(R),in
     const pj=[...bl.map(b=>[b.date,b.supplier||'Purchase bill','Products for the salon',bSub(b),bG(b),bQ(b)+bOther(b),+b.total||0]),...ex.map(e=>[e.date,[e.supplier,e.note].filter(Boolean).join(' · ')||e.cat,e.cat,e.sub!=null?+e.sub:+e.amount||0,+e.gst||0,+e.qst||0,+e.amount||0])].sort((a,b)=>a[0].localeCompare(b[0]));
     h+=rsec('Purchases & expenses journal',pj.length?rtable(['Date','Store / what','Category','Before tax $','GST $','QST $','Total $'],pj,[0,0,0,1,1,1,1],['Total','','',pj.reduce((t,r)=>t+r[3],0),gst,pj.reduce((t,r)=>t+r[5],0),purch+other]):'<p class="muted rempty">Nothing bought in this period.</p>',`<span>${pj.length}</span>`);
     h+=rsec('Taxes you paid on purchases',rtable(['Tax','Amount'],[['GST paid (5 %)',gst],['QST paid (9.975 %)',qst],['Total taxes paid',gst+qst]],[0,1])+'<p class="muted set-note">Shown for your accountant. They are already inside the totals above.</p>');
-    h+=rsec('Stock',rtable(['Line','Amount'],[['Products bought in this period',purch],['Products used on clients (at cost)',usedC],['Products sold in the shop (at cost)',shopS.reduce((t,x)=>t+x.lines.reduce((s2,l)=>s2+(+l.cost||0)*(+l.qty||0),0),0)],['Products thrown away (at cost)',wasteC],['Stock value today',stockValue()]],[0,1])+'<p class="muted set-note">For the end of the year, count your shelf once and fix the quantities in Stock: your accountant needs the stock value on December 31.</p>')}
+    const svR=STOCK.filter(x=>x.cat==='retail').reduce((t,x)=>t+(+x.qty||0)*(+x.cost||0),0);
+    h+=rsec('Stock',rtable(['Line','Amount'],[['Products bought in this period',purch],['Products used on clients (at cost)',usedC],['Products sold in the shop (at cost)',shopS.reduce((t,x)=>t+x.lines.reduce((s2,l)=>s2+(+l.cost||0)*(+l.qty||0),0),0)],['Products thrown away (at cost)',wasteC],['Stock value today · salon supplies',stockValue()-svR],['Stock value today · retail (to sell)',svR],['Stock value today · total',stockValue()]],[0,1])+'<p class="muted set-note">For the end of the year, count your shelf once and fix the quantities in Stock: your accountant needs the stock value on December 31.</p>')}
   $('#r-body').innerHTML=h}
 /* ================= display ================= */
 const ACCENTS=[['gold','Gold','#C9A24B'],['rose','Rose','#C07A84'],['sage','Sage','#8A9E6E'],['plum','Plum','#9A7AB0'],['ocean','Ocean','#5F94A8'],['mocha','Mocha','#A07A5C']];
@@ -1843,7 +1868,7 @@ document.addEventListener('pointerout',e=>{if(TIPEL&&!TIPEL.contains(e.relatedTa
 /* ================= SHOP: sell products without an appointment ================= */
 const SHOPCAT=[['haircare','Shampoo & conditioner'],['treat','Masks & treatments'],['styling','Styling'],['colorcare','Colour care'],['tools','Brushes & tools'],['acc','Accessories'],['gift','Gifts & sets'],['other','Other']];
 const SHOPCN=Object.fromEntries(SHOPCAT);
-const defShopCat=x=>({care:'haircare',treat:'treat',styling:'styling',colors:'colorcare',toner:'colorcare',bleach:'colorcare',developer:'colorcare'})[x.cat]||'other';
+const defShopCat=x=>({retail:'haircare',care:'haircare',treat:'treat',styling:'styling',colors:'colorcare',toner:'colorcare',bleach:'colorcare',developer:'colorcare'})[x.cat]||'other';
 const forSale=()=>STOCK.filter(x=>x.forSale&&+x.sell>0);
 let SALES=[],CART=[],SELLF={c:'all',q:''};
 const saleNo=()=>'S-'+String(SALES.reduce((m,s)=>Math.max(m,parseInt(String(s.no||'').slice(2))||0),0)+1).padStart(4,'0');
@@ -1912,14 +1937,14 @@ function printSale(id){const s=SALES.find(x=>x.id===id);if(!s)return;const f=doc
 async function delSale(id){const s=SALES.find(x=>x.id===id);if(!s||!await ask('Delete this sale?',`${money2(s.total)} comes out of your money and the products go back in stock. You can’t undo this.`,'Delete sale',true))return;
   for(const l of s.lines){const x=l.sid?ST(l.sid):null;if(!x)continue;x.qty=Math.round(((+x.qty||0)+l.qty)*10000)/10000;await DB.put('stock',{...x});await logStock(x,`+${qfmt(l.qty)} back from deleted sale ${s.no} · now ${qfmt(x.qty)}`)}
   await DB.del('sales',id);SALES=SALES.filter(y=>y!==s);closeSheet();toast('Sale deleted');refresh()}
-function sellSetSheet(){const all=[...STOCK].sort((a,b)=>a.name.localeCompare(b.name));
+function sellSetSheet(){const all=[...STOCK].sort((a,b)=>(b.cat==='retail')-(a.cat==='retail')||!!b.forSale-!!a.forSale||a.name.localeCompare(b.name));
   openSheet(`<div class="sheet-head"><div><div class="eyebrow">Shop</div><h2>Products for sale</h2></div><button class="close" data-close aria-label="Close">${IC.close}</button></div>
   <form class="sheet-scroll form" id="ssf" novalidate autocomplete="off"><p class="muted">Turn on what you sell to clients, set the selling price and the shop shelf. Your cost stays as it is.</p>
    <label class="search glass ss-q">${IC.search}<input id="ssq" type="search" placeholder="Search your stock…" autocomplete="off" aria-label="Search your stock"></label>
    <div id="sslist">${all.map(x=>`<div class="ss-row${x.forSale?' on':''}" data-ssrow="${x.id}" data-name="${esc(fold(x.name+' '+(x.brand||'')))}">
      <label class="ss-tog"><input type="checkbox" data-sson="${x.id}"${x.forSale?' checked':''}><span class="ss-n">${stIcon(x)}<span><b>${esc(x.name)}</b><small>${esc([x.brand,x.size].filter(Boolean).join(' · '))}${+x.cost?' · cost '+money2(+x.cost):''} · ${qfmt(+x.qty||0)} in stock</small></span></span></label>
      <div class="ss-more"><label class="bnum"><span>Selling price $</span><input type="number" inputmode="decimal" step="any" min="0" data-ssp="${x.id}" value="${esc(x.sell||'')}"></label>
-     <select class="set-sel" data-ssc="${x.id}" aria-label="Shop shelf">${SHOPCAT.map(([k,n])=>`<option value="${k}"${(x.shopCat||defShopCat(x))===k?' selected':''}>${n}</option>`).join('')}</select></div></div>`).join('')}</div>
+     <select class="set-sel" data-ssc="${x.id}" aria-label="Shop shelf">${SHOPCAT.map(([k,n])=>`<option value="${k}"${(x.shopCat||defShopCat(x))===k?' selected':''}>${n}</option>`).join('')}</select>${x.cat==='retail'?'<span class="ss-rt">In Retail</span>':!x.forSale?'':`<button type="button" class="btn glassy press ss-mv" data-ssmv="${x.id}">${IC.cart}<span>Move to Retail</span></button>`}</div></div>`).join('')}</div>
    <div class="form-err" id="sserr"></div>
    <div class="form-btns"><button type="button" class="btn ghost press" data-close>Cancel</button><button type="submit" class="btn gold press">${IC.check}<span>Save</span></button></div></form>`,{label:'Products for sale',wide:true})}
 async function saveSellSet(f){const bad=$$('.ss-row.on',f).filter(r=>!(+$('[data-ssp]',r).value>0));if(bad.length){$('#sserr').textContent=`Write a selling price for ${bad.length===1?'the product':'each product'} you turned on.`;bad[0].scrollIntoView({block:'center'});return}
@@ -1982,7 +2007,7 @@ async function ocPull(){let cur=((await DB.get('meta','ocCursor'))||{}).v||'1970
       else{const nv=await ocIn(x.store,x.value,loc);if(JSON.stringify(loc)!==JSON.stringify(nv)){await rawPut(x.store,nv);changed=true}}}
     const last=rows.length?rows[rows.length-1].updated_at:cur,end=rows.length<500||last===cur;cur=last;if(end)break}
   await rawPut('meta',{k:'ocCursor',v:cur});return changed}
-async function ocReload(){await loadClients();await loadAppts();await loadLeads();await loadServices();await loadStock();await loadCatFav()}
+async function ocReload(){await loadClients();await loadAppts();await loadLeads();await loadServices();await loadStock();await loadCatFav();await loadKits()}
 async function ocApplied(){await ocReload();const a=document.activeElement,typing=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);if(!SH&&!typing&&!LOCKED&&!document.querySelector('.ask-wrap'))refresh()}
 function ocSync(){if(!OC.sess||OC.expired||!DB.db)return Promise.resolve();if(OC.run){OC.again=true;return OC.run}
   if(!navigator.onLine){OC.err='offline';ocUI();return Promise.resolve()}clearTimeout(OC.timer);
@@ -2111,6 +2136,41 @@ async function catNewStock(raw,qty){const p=CATF.t,sh=SHADES.shade(raw),line=lin
 async function catAdd(raw){if(catStock(CATF.t,raw))return;await catNewStock(raw,1);closeSheet();toast('Added to stock · 1 tube · tap it in Stock to change');drawCat()}
 async function catBuy(raw){let s=catStock(CATF.t,raw);if(!s)s=await catNewStock(raw,0);await addShop(s,'Picked from the catalog');closeSheet();toast('Added to your shopping list');drawCat()}
 async function catFav(raw){const k=catKey(CATF.t,SHADES.shade(raw).code);CATFAV=CATFAV.includes(k)?CATFAV.filter(x=>x!==k):[...CATFAV,k];await DB.put('meta',{k:'catFav',v:CATFAV});closeSheet();toast(CATFAV.includes(k)?'Added to favourites ★':'Removed from favourites');drawCat()}
+/* ================= KITS (products used together, e.g. a blow dry) ================= */
+let KITS=[],KF=null;
+async function loadKits(){const r=await DB.get('meta','kits');KITS=r&&Array.isArray(r.v)?r.v:[]}
+const saveKits=()=>DB.put('meta',{k:'kits',v:KITS});
+const unitCost=x=>{const {per}=unitOf(x);return (+x.cost||0)/per};
+const kitCost=k=>(k.items||[]).reduce((t,r)=>{const x=ST(r.sid);return t+(x?(+r.amt||0)*unitCost(x):0)},0);
+const kitsFor=names=>KITS.filter(k=>(k.svc||[]).some(s=>(names||[]).includes(s)));
+function kitLine(k){return (k.items||[]).map(r=>{const x=ST(r.sid);if(!x)return null;return `${x.name} ${amtFmt(+r.amt||0,unitOf(x).u)}`}).filter(Boolean).join(' · ')}
+function kitsSheet(){openSheet(`<div class="sheet-head"><div><div class="eyebrow">Stock</div><h2>Kits</h2></div><button class="close" data-close aria-label="Close">${IC.close}</button></div>
+  <div class="sheet-scroll"><p class="muted">A kit is the products you use together, with the usual amount of each. Link it to a service and it fills in by itself at check-out. You can still change the amounts for one client.</p>
+   <div class="kit-list">${KITS.length?KITS.map(k=>`<button class="crow press kit-row" data-kitedit="${k.id}"><span class="set-ic">${IC.jar}</span><span class="cmain"><span class="cname">${esc(k.name)}</span><span class="csub">${esc(kitLine(k))||'No products yet'}</span><span class="csub kit-meta">${(k.svc||[]).length?'For '+esc(k.svc.join(', ')):'Not linked to a service'} · costs you ${money2(kitCost(k))}</span></span><span class="cchev">${IC.next}</span></button>`).join(''):'<div class="empty glass"><p>No kits yet.</p></div>'}</div>
+   <button class="btn gold press bk-b" data-kitnew>${IC.plus}<span>New kit</span></button></div>`,{label:'Kits',wide:true})}
+function kitForm(id){const k=id?KITS.find(x=>x.id===id):null;KF={id:id||'',name:k?k.name:'',svc:k?[...(k.svc||[])]:[]};
+  RS={list:(k?k.items:[]).map(r=>({...r})),except:'',mode:'kit'};const svs=SVCS.map(s=>(s.name||'').trim()).filter(Boolean);
+  openSheet(`<div class="sheet-head"><div><div class="eyebrow">${id?'Edit kit':'New kit'}</div><h2>${id?esc(k.name):'Make a kit'}</h2></div><button class="close" data-close aria-label="Close">${IC.close}</button></div>
+  <form class="sheet-scroll form" id="kitf" novalidate autocomplete="off">
+   <div class="fgroup"><div class="ftitle">Name</div>${fld('name','Kit name *, e.g. Blow dry kit',KF.name)}</div>
+   <div class="fgroup"><div class="ftitle">Products and amounts</div><p class="fhint">The usual amount for one client. It comes out of the bottle or jar: 10 ml from a 1000 ml bottle leaves 0.99 bottle.</p><div class="rsv-box"><div id="rsv"></div></div><div class="kit-cost" id="kitc"></div></div>
+   <div class="fgroup"><div class="ftitle">Use it for these services</div><p class="fhint">At check-out of these services, the kit is already filled in.</p>
+    <div class="chips kit-svc">${svs.length?svs.map(n=>`<button type="button" class="chip${KF.svc.includes(n)?' on':''}" data-kitsvc="${esc(n)}">${esc(n)}</button>`).join(''):'<span class="muted">Add your services first in Settings → Services & prices.</span>'}</div></div>
+   <div class="form-err" id="kiterr"></div>
+   <div class="form-btns"><button type="button" class="btn ghost press" data-kitback>Cancel</button><button type="submit" class="btn gold press">${IC.check}<span>${id?'Save kit':'Make kit'}</span></button></div>
+   ${id?`<button type="button" class="del press" data-kitdel="${id}">${IC.trash}<span>Delete kit</span></button>`:''}
+  </form>`,{label:'Kit',wide:true});drawRsv();drawKitCost()}
+function drawKitCost(){const b=$('#kitc');if(!b)return;const c=kitCost({items:RS.list});b.innerHTML=RS.list.length?`Costs you about <b>${money2(c)}</b> each time${RS.list.some(r=>{const x=ST(r.sid);return x&&!(+x.cost>0)})?' · some products have no cost yet in Stock':''}`:''}
+async function saveKit(f){const name=f.name.value.trim(),items=RS.list.filter(r=>ST(r.sid)&&+r.amt>0).map(r=>({sid:r.sid,amt:+r.amt}));
+  if(!name){$('#kiterr').textContent='Give the kit a name.';f.name.focus();return}
+  if(!items.length){$('#kiterr').textContent='Add at least one product with its amount.';return}
+  if(KITS.some(k=>k.id!==KF.id&&fold(k.name)===fold(name))){$('#kiterr').textContent='You already have a kit with this name.';return}
+  const k={id:KF.id||uid(),name,items,svc:[...KF.svc],updated:TODAY};const i=KITS.findIndex(x=>x.id===k.id);if(i>=0)KITS[i]=k;else KITS.push(k);await saveKits();
+  toast(i>=0?'Kit saved':`${name} made`);RS={list:[],except:'',mode:'book'};kitsSheet()}
+async function delKit(id){const k=KITS.find(x=>x.id===id);if(!k||!await ask(`Delete ${k.name}?`,'Your products and past check-outs stay as they are. Only the kit goes.','Delete',true))return;KITS=KITS.filter(x=>x.id!==id);await saveKits();toast('Kit deleted');RS={list:[],except:'',mode:'book'};kitsSheet()}
+function addKitTo(id){const k=KITS.find(x=>x.id===id);if(!k)return;let n=0;for(const r of k.items){if(!ST(r.sid))continue;const e=RS.list.find(x=>x.sid===r.sid);if(e)e.amt=String(Math.round(((+e.amt||0)+(+r.amt||0))*100)/100);else RS.list.push({sid:r.sid,amt:String(r.amt)});n++}drawRsv();toast(`${k.name} added · ${n} product${n===1?'':'s'}`)}
+function withKits(base,a){const l=base.map(r=>({...r}));for(const k of kitsFor(a.services||[]))for(const r of k.items)if(ST(r.sid)&&!l.some(x=>x.sid===r.sid))l.push({sid:r.sid,amt:String(r.amt)});return l}
+const useCost=a=>(a.used||[]).reduce((t,r)=>{const x=ST(r.sid);return t+(x?(+r.amt||0)*unitCost(x):0)},0);
 /* ================= search everything ================= */
 const fold=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function hit(text,q){const f=fold(text),i=f.indexOf(q);if(i<0)return null;const t=String(text),a=Math.max(0,i-28),b=Math.min(t.length,i+q.length+40);
@@ -2154,5 +2214,5 @@ applyDisplay();
 (async()=>{await DB.open();const SEEDOK=IS_LOCAL&&!OC.sess;{const d=await DB.get('meta','ocDirty');if(d&&OC.sess)for(const k of d.v||[])OC.dirty.set(k,++OC.n)}if(SEEDOK)await seedDemo();await loadClients();
   for(const [i,c] of CLIENTS.entries())if(c.demo&&c.target===undefined)await DB.put('clients',{...c,target:String(Math.min(10,(+c.natural||5)+2+i%3)),language:['French','English','French','Arabic','Romanian'][i%5]});
   for(const [i,c] of CLIENTS.entries())if(c.demo&&c.language&&!LANGS.includes(c.language))await DB.put('clients',{...c,language:LANGS[i%3]});
-  await loadClients();if(SEEDOK)await seedAppts();await loadAppts();if(SEEDOK)await seedLeads();await loadLeads();await loadServices();if(SEEDOK)await seedStock();await loadStock();await loadCatFav();if(!IS_LOCAL&&!OC.sess)await ocGate();else if(!getLock()||!getLock().hash)await showSetup();else if(!sessionStorage.getItem('miha-open'))await showLock();if(OC.sess){if(sessionStorage.getItem('miha-oc-full')){sessionStorage.removeItem('miha-oc-full');ocAfterRestore()}else ocSoon(1200)}render();if(sessionStorage.getItem('miha-restored')){sessionStorage.removeItem('miha-restored');setTimeout(()=>toast('Backup restored'),600)}})();
+  await loadClients();if(SEEDOK)await seedAppts();await loadAppts();if(SEEDOK)await seedLeads();await loadLeads();await loadServices();if(SEEDOK)await seedStock();await loadStock();await loadCatFav();await loadKits();if(!IS_LOCAL&&!OC.sess)await ocGate();else if(!getLock()||!getLock().hash)await showSetup();else if(!sessionStorage.getItem('miha-open'))await showLock();if(OC.sess){if(sessionStorage.getItem('miha-oc-full')){sessionStorage.removeItem('miha-oc-full');ocAfterRestore()}else ocSoon(1200)}render();if(sessionStorage.getItem('miha-restored')){sessionStorage.removeItem('miha-restored');setTimeout(()=>toast('Backup restored'),600)}})();
 })();

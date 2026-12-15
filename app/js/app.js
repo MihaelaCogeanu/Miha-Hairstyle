@@ -431,9 +431,9 @@ document.addEventListener('click',async e=>{
   const sb=t.closest('.sel-btn');if(sb)return openSel(sb.closest('.sel'));
   if(OPEN_SEL&&!t.closest('.sel'))closeSel();
   const ivb=t.closest('[data-invoice]');if(ivb)return invoiceSheet(ivb.dataset.invoice);
-  const ivp=t.closest('[data-inv-print]');if(ivp)return printInvoice(A(ivp.dataset.invPrint));
-  const ivf=t.closest('[data-inv-pdf]');if(ivf)return savePDF(A(ivf.dataset.invPdf));
-  const ivs=t.closest('[data-inv-share]');if(ivs){const [aid,how]=ivs.dataset.invShare.split('|');return shareInvoice(A(aid),how)}
+  const ivp=t.closest('[data-inv-print]');if(ivp)return printInvoice(invA(ivp.dataset.invPrint));
+  const ivf=t.closest('[data-inv-pdf]');if(ivf)return savePDF(invA(ivf.dataset.invPdf));
+  const ivs=t.closest('[data-inv-share]');if(ivs){const [aid,how]=ivs.dataset.invShare.split('|');return shareInvoice(invA(aid),how)}
   const ald=t.closest('[data-aldis]');if(ald){const x=ST(ald.dataset.aldis);x.dismissed=true;await DB.put('stock',{...x});toast('Dismissed · it will alert again next time it runs low');return refresh()}
   const ala=t.closest('[data-aladd]');if(ala){const x=ST(ala.dataset.aladd),{u,per}=unitOf(x);await addShop(x,`Reached the minimum`);toast(`${x.name} added to your shopping list`);return refresh()}
   if(t.closest('[data-aldisall]')){for(const x of stockAlerts()){x.dismissed=true;await DB.put('stock',{...x})}toast('All dismissed');return refresh()}
@@ -494,6 +494,7 @@ document.addEventListener('click',async e=>{
   const cq=t.closest('[data-cq]');if(cq){const [i,d]=cq.dataset.cq.split('|').map(Number),l=CART[i];if(!l)return;if(d>0&&l.sid){const x=ST(l.sid);if(x&&inCart(l.sid)+1>(+x.qty||0)){toast(`Only ${qfmt(+x.qty||0)} in stock`);return}}l.qty=Math.max(1,l.qty+d);drawCart();drawSell();drawCartBar();return}
   const cx=t.closest('[data-cx]');if(cx){CART.splice(+cx.dataset.cx,1);drawCart();drawSell();drawCartBar();if(!CART.length)closeSheet();return}
   const sop=t.closest('[data-saleopen]');if(sop)return saleSheet(sop.dataset.saleopen);
+  const srv=t.closest('[data-salercpt]');if(srv)return invoiceSheet(srv.dataset.salercpt);
   const spr=t.closest('[data-saleprint]');if(spr)return printSale(spr.dataset.saleprint);
   const sdl3=t.closest('[data-saledel]');if(sdl3)return delSale(sdl3.dataset.saledel);
   if(t.closest('[data-gosell]'))return go('sell');
@@ -515,6 +516,13 @@ document.addEventListener('click',async e=>{
   const mpb=t.closest('[data-mp]');if(mpb){MP=mpb.dataset.mp;return moneyPage()}
   const men=t.closest('[data-ment]');if(men){const [k,id]=men.dataset.ment.split('|');return moneyEntry(k,id)}
   const mdl=t.closest('[data-mdel]');if(mdl){const [k,id]=mdl.dataset.mdel.split('|');if(!await ask(k==='bill'?'Delete this bill?':k==='exp'?'Delete this expense?':'Delete this waste?',k==='bill'?'The quantities on it are taken back out of your stock. You can’t undo this.':k==='waste'?'The amount goes back into your stock. You can’t undo this.':'You can’t undo this.','Delete',true))return;return delMoney(k,id)}
+  if(t.closest('[data-csadd]')){const sr=$('.cssearch');sr.hidden=!sr.hidden;if(!sr.hidden){drawCsRes();setTimeout(()=>$('#csq').focus({preventScroll:true}),50);sr.scrollIntoView({block:'nearest',behavior:'smooth'})}return}
+  {const b=t.closest('[data-cspick]');if(b){const x=ST(b.dataset.cspick);COS.push({sid:x.id,name:x.name,qty:1,price:+x.sell||0});drawCoSold();return}}
+  {const b=t.closest('[data-csq]');if(b){const [i,d]=b.dataset.csq.split('|'),l=COS[+i];if(l){l.qty=Math.max(1,(+l.qty||1)+(+d));drawCoSold()}return}}
+  {const b=t.closest('[data-csx]');if(b){COS.splice(+b.dataset.csx,1);drawCoSold();return}}
+  {const b=t.closest('[data-rsize]');if(b){const w=b.nextElementSibling;w.hidden=!w.hidden;b.hidden=true;setTimeout(()=>$('input',w).focus({preventScroll:true}),50);return}}
+  {const b=t.closest('[data-rsizeu]');if(b){$$('[data-rsizeu]',b.parentElement).forEach(c=>c.classList.toggle('on',c===b));return}}
+  {const b=t.closest('[data-rsizeok]');if(b){setSizeFromRow(+b.dataset.rsizeok);return}}
   if(t.closest('[data-radd]')){const sr=$('.rsearch');sr.hidden=!sr.hidden;if(!sr.hidden){drawRres();setTimeout(()=>$('#rq').focus({preventScroll:true}),50);sr.scrollIntoView({block:'nearest',behavior:'smooth'})}return}
   const rpk=t.closest('[data-rpick]');if(rpk){RS.list.push({sid:rpk.dataset.rpick,amt:''});drawRsv();const i=RS.list.length-1;setTimeout(()=>{const inp=$(`[data-ramt="${i}"]`);inp?.focus({preventScroll:true});inp?.closest('.rrow').scrollIntoView({block:'nearest',behavior:'smooth'})},60);return}
   const rx=t.closest('[data-rx]');if(rx){RS.list.splice(+rx.dataset.rx,1);drawRsv();return}
@@ -571,7 +579,7 @@ document.addEventListener('click',async e=>{
   const apw=t.closest('[data-apwk]');if(apw){AP.wk0=addDays(AP.wk0,+apw.dataset.apwk);AP.day=addDays(AP.day,+apw.dataset.apwk);drawAppts();return}
   const tln=t.closest('.tline');if(tln&&!t.closest('[data-appt]')){const r=tln.getBoundingClientRect(),m=Math.round(((e.clientY-r.top)/+tln.dataset.px+ +tln.dataset.lo)/15)*15;return apptForm(null,{date:AP.day,start:Math.max(420,Math.min(1260,m))})}
   const cf=t.closest('[data-confirm]');if(cf){const a=A(cf.dataset.confirm);a.status='confirmed';await putAppt(a,'Marked as confirmed');return apptSheet(a.id)}
-  const co=t.closest('[data-checkout]');if(co){const box=$('#co');box.innerHTML=checkoutHTML(A(co.dataset.checkout));box.dataset.id=co.dataset.checkout;RS={list:A(co.dataset.checkout).lastUsed?A(co.dataset.checkout).lastUsed.map(r=>({...r})):withKits(A(co.dataset.checkout).reserve||[],A(co.dataset.checkout)),except:co.dataset.checkout,mode:'use'};drawRsv();$('.ad-acts').hidden=true;box.scrollIntoView({behavior:'smooth',block:'center'});return}
+  const co=t.closest('[data-checkout]');if(co){const box=$('#co');box.innerHTML=checkoutHTML(A(co.dataset.checkout));box.dataset.id=co.dataset.checkout;RS={list:A(co.dataset.checkout).lastUsed?A(co.dataset.checkout).lastUsed.map(r=>({...r})):withKits(A(co.dataset.checkout).reserve||[],A(co.dataset.checkout)),except:co.dataset.checkout,mode:'use'};COS=[];drawRsv();drawCoSold();$('.ad-acts').hidden=true;box.scrollIntoView({behavior:'smooth',block:'center'});return}
   if(t.closest('[data-co-x]')){$('#co').innerHTML='';$('.ad-acts').hidden=false;return}
   const ea=t.closest('[data-edit-appt]');if(ea)return apptForm(ea.dataset.editAppt);
   const ca=t.closest('[data-cancel-appt]');if(ca){const a=A(ca.dataset.cancelAppt);if(a.status==='done'&&!await ask('Undo the check-out?','The products used go back to stock and the payment is removed.','Undo check-out',true))return;if(await ask('Cancel this appointment?',`${esc(nameOf(a))} · ${dayWord(a.date)} ${tplain(a.start)}. It stays in her history as cancelled.`,'Cancel appointment',true,'Keep it')){if(a.status==='done')await undoDone(a);a.status='cancelled';await putAppt(a,'Appointment cancelled');closeSheet()}return}
@@ -610,6 +618,8 @@ document.addEventListener('input',e=>{
   if(e.target.closest&&e.target.closest('#cof'))coSums();
   if(e.target.dataset&&e.target.dataset.ramt!==undefined){const i=+e.target.dataset.ramt,r=RS.list[i];if(r){r.amt=e.target.value;drawKitCost();const [cls,info]=rsvInfo(r),el=$(`.rrow[data-ri="${i}"] .rinfo`);if(el){el.className='rinfo '+cls;el.textContent=info}}}
   if(e.target.id==='rq')drawRres();
+  if(e.target.id==='csq')drawCsRes();
+  if(e.target.dataset&&e.target.dataset.csp!==undefined){const l=COS[+e.target.dataset.csp];if(l){l.price=e.target.value;coSums()}}
   if(e.target.id==='saq')drawSares();
   if(e.target.id==='sellq'){SELLF.q=e.target.value;drawSell();return}
   if(e.target.id==='catq'){CATF.q=e.target.value;drawCat();return}
@@ -665,12 +675,20 @@ document.addEventListener('submit',async e=>{if(e.target.id==='lf'){e.preventDef
   if(e.target.id==='sanew'){e.preventDefault();const n=(e.target.elements['name'].value||'').trim();if(!n)return;SHOP.push({id:uid(),sid:null,name:n,why:'Added by you',date:TODAY,done:false,want:1,picked:false});await saveShop();closeSheet();toast(`${n} added`);return refresh()}
   if(e.target.id==='cof'){e.preventDefault();const fd=Object.fromEntries(new FormData(e.target)),id=$('#co').dataset.id,a=A(id),ins=$$('[data-cop]',e.target);
     if(ins.length){a.prices=Object.fromEntries(ins.map(i=>[i.dataset.cop,+i.value||0]));a.price=Object.values(a.prices).reduce((t,v)=>t+v,0)}else a.price=fd.price||a.price;
+    for(const l of COS){const x=ST(l.sid);if(x&&(+x.qty||0)<l.qty){toast(`Only ${qfmt(+x.qty||0)} ${x.name} in stock`);return}}
     const before=stockAlerts().map(y=>y.id);const used=RS.list.filter(r=>ST(r.sid)&&+r.amt>0).map(r=>({sid:r.sid,amt:+r.amt}));
     for(const r of used){const x=ST(r.sid);x.qty=Math.max(0,Math.round(((+x.qty||0)-r.amt/unitOf(x).per)*10000)/10000);x.updated=TODAY;await DB.put('stock',{...x});await logStock(x,`−${amtFmt(r.amt,unitOf(x).u)} used on ${nameOf(a)} · now ${qfmt(x.qty)}`)}
+    if(COS.length){const now=new Date(),lines=COS.map(l=>({sid:l.sid,name:l.name,qty:+l.qty,price:+l.price||0,cost:ST(l.sid)?+ST(l.sid).cost||0:0})),tot=lines.reduce((t,l)=>t+l.qty*l.price,0);
+      const sale={id:uid(),no:saleNo(),date:a.date,time:String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0'),clientId:a.clientId||'',clientName:nameOf(a),lines,sub:tot,discount:0,total:tot,payment:fd.payment||'Cash',note:'',apptId:a.id};
+      for(const l of lines){const x=ST(l.sid);if(!x)continue;x.qty=Math.max(0,Math.round(((+x.qty||0)-l.qty)*10000)/10000);x.updated=TODAY;await DB.put('stock',{...x});await logStock(x,`−${qfmt(l.qty)} sold to ${nameOf(a)} (${sale.no}) · now ${qfmt(x.qty)}`)}
+      await DB.put('sales',sale);SALES.push(sale);a.saleId=sale.id}
+    const soldIds=COS.map(l=>l.sid);COS=[];
     Object.assign(a,{status:'done',tip:fd.tip||'',payment:fd.payment||'',used});await putAppt(a,'Done · '+money2((+a.price||0)+(+a.tip||0))+(used.length?` · ${used.length} product${used.length>1?'s':''} taken out of stock`:''));
-    const n=await checkShop(used.map(r=>r.sid),'used');if(n)setTimeout(()=>toast(`🛒 ${n} product${n>1?'s':''} added to your shopping list`),2600);else alertToast(before);apptSheet(id)}});
+    const n=await checkShop([...used.map(r=>r.sid),...soldIds],'used');if(n)setTimeout(()=>toast(`🛒 ${n} product${n>1?'s':''} added to your shopping list`),2600);else alertToast(before);apptSheet(id)}});
 document.addEventListener('change',e=>{const c=e.target.closest&&e.target.closest('[data-sson]');if(c){const r=c.closest('.ss-row');r.classList.toggle('on',c.checked);if(c.checked){const pi=$('[data-ssp]',r);if(!pi.value){const x=ST(c.dataset.sson);if(x&&+x.cost)pi.value=Math.ceil(+x.cost*2);setTimeout(()=>pi.focus(),50)}}}});
 document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.id==='csq'){e.preventDefault();$('#csres [data-cspick]')?.click();return}
+  if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.rsizen!==undefined){e.preventDefault();setSizeFromRow(+e.target.dataset.rsizen);return}
   if(e.key==='Enter'&&e.target.id==='rq'){e.preventDefault();$('#rres [data-rpick]')?.click();return}
   if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.ramt!==undefined){e.preventDefault();e.target.blur();return}
   if(DPOP&&e.key==='Escape'){e.preventDefault();closeDatePop();return}
@@ -771,6 +789,7 @@ function apptSheet(id){const a=A(id);if(!a)return;const c=C(a.clientId),past=a.d
     <div><div class="k">Duration</div><div class="v">${dfmt(a.duration)}</div></div><div><div class="k">${a.status==='done'?'Paid':'Price'}</div><div class="v">${money2(+a.price||0)}${a.tip?`<small> + ${money2(+a.tip)} tip</small>`:''}</div></div>${a.payment?`<div><div class="k">Payment</div><div class="v sm">${esc(a.payment)}</div></div>`:''}</div>
    <div class="ad-box"><div class="k">Formula</div>${a.formula?`<p class="notes">${esc(a.formula)}</p>`:'<p class="muted">No formula written. Tap Edit to add it.</p>'}</div>
    ${(()=>{const l=(a.status==='done'?a.used:a.reserve)||[];if(!l.length)return '';return `<div class="ad-box"><div class="k">${a.status==='done'?'Products used':'Reserved products'}</div><div class="prods">${l.map(r=>{const x=ST(r.sid);if(!x)return '';const {u}=unitOf(x);return `<button class="prod press" data-stopen="${x.id}" title="Open ${esc(x.name)}">${stIcon(x)}<span>${esc(x.name)}</span><b>${amtFmt(r.amt,u)}</b><i class="pchev">${IC.next}</i></button>`}).join('')}</div></div>`})()}
+   ${(()=>{const sl=a.saleId&&SALES.find(x=>x.id===a.saleId);if(!sl)return '';return `<div class="ad-box"><div class="k">Products she bought</div><button class="prod press" data-saleopen="${sl.id}">${IC.cart}<span>${esc(sl.lines.map(l=>l.name+(l.qty!==1?' × '+qfmt(l.qty):'')).join(', '))}</span><b>${money2(sl.total)}</b><i class="pchev">${IC.next}</i></button></div>`})()}
    ${a.notes?`<div class="ad-box"><div class="k">Notes</div><p class="notes">${esc(a.notes)}</p></div>`:''}
    <div class="ad-box"><div class="ph"><div class="k">Photos</div><span class="muted">${(a.photos||[]).length} / 5</span></div><div class="ph5">${PHK.map(slot).join('')}</div></div>
    <div id="co"></div>
@@ -785,7 +804,19 @@ function apptSheet(id){const a=A(id);if(!a)return;const c=C(a.clientId),past=a.d
   </div>`,{label:'Appointment',wide:true});
 }
 function coSums(){const f=$('#cof');if(!f)return;const ins=$$('[data-cop]',f),sub=ins.length?ins.reduce((t,i)=>t+(+i.value||0),0):(+(f.price&&f.price.value)||0),tip=+(f.tip.value)||0;
-  const a=$('#cosub'),b=$('#cotot');if(a)a.textContent=money2(sub);if(b)b.textContent=money2(sub+tip)}
+  const prod=coProd(),a=$('#cosub'),b=$('#cotot'),pr=$('#coprodr');if(a)a.textContent=money2(sub);if(pr){pr.hidden=!prod;$('#coprod').textContent=money2(prod)}if(b)b.textContent=money2(sub+tip+prod)}
+let COS=[];const coProd=()=>COS.reduce((t,l)=>t+(+l.qty||0)*(+l.price||0),0);
+function drawCoSold(){const box=$('#cosold');if(!box)return;
+  box.innerHTML=`${COS.map((l,i)=>{const x=ST(l.sid);return `<div class="rrow cs-row" data-csi="${i}">${x?stIcon(x):'<span class="sw ic-sw">?</span>'}<div class="rmain"><b>${esc(x?x.name:l.name)}</b><small class="rinfo${x&&(+x.qty||0)<l.qty?' bad':''}">${x?`${qfmt(+x.qty||0)} in stock`:''}</small></div>
+    <div class="qty sm"><button type="button" class="qb press" data-csq="${i}|-1" aria-label="One less">${IC.minus}</button><b class="qn">${qfmt(l.qty)}</b><button type="button" class="qb press" data-csq="${i}|1" aria-label="One more">${IC.plus}</button></div>
+    <label class="ramt cs-p"><span>$</span><input type="number" inputmode="decimal" step="any" min="0" data-csp="${i}" value="${esc(l.price)}" aria-label="Price each"></label>
+    <button type="button" class="rx press" data-csx="${i}" aria-label="Remove">${IC.close}</button></div>`}).join('')}
+  <div class="cssearch" hidden><label class="search glass">${IC.search}<input id="csq" type="search" placeholder="Search your Shop…" autocomplete="off" aria-label="Search your Shop"></label><div id="csres"></div></div>
+  <button type="button" class="btn glassy press radd" data-csadd>${IC.plus}<span>Add a product she bought</span></button>`;coSums()}
+function drawCsRes(){const box=$('#csres');if(!box)return;const q=fold(($('#csq')||{}).value||'').trim(),taken=new Set(COS.map(l=>l.sid)),all=forSale();
+  if(!all.length){box.innerHTML='<p class="muted">Nothing in your Shop yet. Add products in Stock → Retail.</p>';return}
+  const l=all.filter(x=>!taken.has(x.id)&&(!q||fold([x.name,x.brand].join(' ')).includes(q))).sort((a,b)=>(b.cat==='retail')-(a.cat==='retail')||a.name.localeCompare(b.name)).slice(0,8);
+  box.innerHTML=l.length?l.map(x=>`<button type="button" class="rres-i press" data-cspick="${x.id}">${stIcon(x)}<span class="cmain"><span class="cname">${esc(x.name)}</span><span class="csub">${money2(+x.sell)} · ${qfmt(+x.qty||0)} in stock</span></span>${IC.plus}</button>`).join(''):'<p class="muted">No product found.</p>'}
 function checkoutHTML(a){const pr=a.prices||{},sv=a.services||[];
   const rows=sv.length?`<div class="flabel">Final price for each service · change it if needed</div>${sv.map(k=>{const v=pr[k]!=null?pr[k]:(SVC[k]?SVC[k].p:0);return `<label class="sp"><span class="sp-n">${esc(k)}${SVC[k]?`<small>starts from ${money(SVC[k].p)}</small>`:''}</span><span class="sp-in"><b>$</b><input type="number" inputmode="decimal" step="any" min="0" data-cop="${esc(k)}" value="${esc(v)}" aria-label="${esc(k)} price"></span></label>`}).join('')}`
     :fld('price','Price charged $',a.price,'number','inputmode="decimal" step="any"');
@@ -793,9 +824,11 @@ function checkoutHTML(a){const pr=a.prices||{},sv=a.services||[];
   return `<form class="co glass rise" id="cof"><h3>Check out</h3>
   ${rows}${sv.length?`<div class="sp-tot"><span>Services</span><b id="cosub">${money2(sub)}</b></div>`:''}
   ${fld('tip','Tip $',a.tip,'number','inputmode="decimal" step="any"')}
+  <div class="sp-tot" id="coprodr" hidden><span>Products she bought</span><b id="coprod">$0.00</b></div>
   <div class="sp-tot grand"><span>Total</span><b id="cotot">${money2(sub+(+a.tip||0))}</b></div>
   <div class="flabel">Payment</div>${chips('payment',['E-transfer','Cash','Card'],a.payment||'E-transfer')}
   <div class="rsv-box co-used"><div class="flabel rsv-t">Products used <span>· confirm the amounts. They come out of your stock. Not shown on the invoice.</span></div><div id="rsv"></div></div>
+  <div class="rsv-box co-sold"><div class="flabel rsv-t">Products she bought <span>· from your Shop. They come out of your stock and show on her receipt.</span></div><div id="cosold"></div></div>
   <div class="form-btns inline"><button type="button" class="btn ghost press" data-co-x>Not now</button><button type="submit" class="btn gold press">${IC.check}<span>Mark as done</span></button></div></form>`}
 
 /* ---------- new / edit form ---------- */
@@ -987,12 +1020,14 @@ async function leadToClient(lid){const l=L(lid);if(!l)return '';const cid=uid();
 /* ================= INVOICE ================= */
 const BIZ={name:'Miha Hairstyle',place:'Laval, QC',web:'mihahairstyle.com'};
 const money2=n=>{n=+n||0;return (n<0?'−':'')+'$'+Math.abs(n).toLocaleString('en-CA',{minimumFractionDigits:2,maximumFractionDigits:2})};
-const invNo=a=>a.date.replace(/-/g,'')+'-'+String(a.id).slice(-3).toUpperCase();
-function invLines(a){const sv=a.services||[],pr=a.prices||{};if(!sv.length||sv.every(k=>pr[k]==null))return [[sv.join(' + ')||'Hair service',+a.price||0]];return sv.map(k=>[k,+pr[k]||0])}
+const invNo=a=>a._sale?a.no:a.date.replace(/-/g,'')+'-'+String(a.id).slice(-3).toUpperCase();
+const saleInv=s=>({_sale:1,id:s.id,no:s.no,date:s.date,clientId:s.clientId,clientName:s.clientName||'Walk-in client',status:'done',payment:s.payment,tip:0,lines:s.lines||[],discount:+s.discount||0});
+const invA=id=>{const a=A(id);if(a)return a;const s=SALES.find(x=>x.id===id);return s?saleInv(s):null};
+function invLines(a){const sl=!a._sale&&a.saleId&&SALES.find(x=>x.id===a.saleId);if(sl)return [...invLines({...a,saleId:null}),...sl.lines.map(l=>[l.name+((+l.qty||0)!==1?' × '+qfmt(l.qty):''),(+l.qty||0)*(+l.price||0)])];if(a._sale)return [...a.lines.map(l=>[l.name+((+l.qty||0)!==1?' × '+qfmt(l.qty):''),(+l.qty||0)*(+l.price||0)]),...(a.discount?[['Discount',-a.discount]]:[])];const sv=a.services||[],pr=a.prices||{};if(!sv.length||sv.every(k=>pr[k]==null))return [[sv.join(' + ')||'Hair service',+a.price||0]];return sv.map(k=>[k,+pr[k]||0])}
 const invSub=a=>invLines(a).reduce((t,l)=>t+l[1],0),invTot=a=>invSub(a)+(+a.tip||0);
 const waNum=p=>{let d=digits(p||'');if(d.length===10)d='1'+d;return d};
 function invText(a){const first=(nameOf(a)||'').trim().split(/\s+/)[0],paid=a.status==='done';
-  return [`Hi ${first}, thank you for your visit! 💛`,'',`${paid?'Receipt':'Invoice'} ${invNo(a)} · ${longD(a.date)}`,...invLines(a).map(([k,v])=>`${k}: ${money2(v)}`),...(+a.tip?[`Tip: ${money2(+a.tip)}`]:[]),
+  return [`Hi ${first}, thank you${a._sale?'':' for your visit'}! 💛`,'',`${paid?'Receipt':'Invoice'} ${invNo(a)} · ${longD(a.date)}`,...invLines(a).map(([k,v])=>`${k}: ${money2(v)}`),...(+a.tip?[`Tip: ${money2(+a.tip)}`]:[]),
     `Total: ${money2(invTot(a))}${paid?(a.payment?` · paid by ${a.payment}`:' · paid'):''}`,'',`${BIZ.name} · ${BIZ.web}`].join('\n')}
 const INV_CSS=`.inv{background:#fff;color:#2A2119;font-family:Jost,system-ui,sans-serif;padding:34px 32px 26px;border-radius:20px;max-width:560px;margin:0 auto;box-shadow:0 20px 50px -24px rgba(78,58,24,.35);font-variant-numeric:lining-nums tabular-nums}
 .inv-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:1px solid #EADFCB;padding-bottom:18px}
@@ -1056,12 +1091,12 @@ async function invPDF(a){const blob=INVB||await invImage(a);const bmp=await crea
   return new Blob(parts,{type:'application/pdf'})}
 async function savePDF(a){const b=await invPDF(a),name=`${BIZ.name.replace(/\s+/g,'-')}-${invNo(a)}.pdf`,u=URL.createObjectURL(b),dl=document.createElement('a');dl.href=u;dl.download=name;document.body.appendChild(dl);dl.click();dl.remove();setTimeout(()=>URL.revokeObjectURL(u),10000);toast('PDF saved · look in your Downloads')}
 let INVB=null;
-function invoiceSheet(id){const a=A(id);if(!a)return;const c=C(a.clientId),t=encodeURIComponent(invText(a)),paid=a.status==='done';INVB=null;invImage(a).then(b=>{INVB=b});
+function invoiceSheet(id){const a=invA(id);if(!a)return;const c=C(a.clientId),t=encodeURIComponent(invText(a)),paid=a.status==='done';INVB=null;invImage(a).then(b=>{INVB=b});
   const subj=encodeURIComponent(`${paid?'Receipt':'Invoice'} ${invNo(a)} · ${BIZ.name}`);
-  openSheet(`<div class="sheet-head"><button class="round press" data-appt="${id}" aria-label="Back to the appointment">${IC.back}</button><div style="flex:1;margin-left:10px"><div class="eyebrow">${esc(nameOf(a))}</div><h2>${paid?'Receipt':'Invoice'}</h2></div><button class="close" data-close aria-label="Close">${IC.close}</button></div>
+  openSheet(`<div class="sheet-head"><button class="round press" ${a._sale?`data-saleopen="${id}" aria-label="Back to the sale"`:`data-appt="${id}" aria-label="Back to the appointment"`}>${IC.back}</button><div style="flex:1;margin-left:10px"><div class="eyebrow">${esc(nameOf(a))}</div><h2>${paid?'Receipt':'Invoice'}</h2></div><button class="close" data-close aria-label="Close">${IC.close}</button></div>
   <div class="sheet-scroll inv-wrap">${invHTML(a)}
    <div class="inv-two"><button class="btn ink press" data-inv-pdf="${id}">${IC.receipt}<span>Save PDF</span></button><button class="btn ghost press" data-inv-print="${id}">${IC.print}<span>Print</span></button></div>
-   <div class="k inv-k">Send it to ${esc((nameOf(a)||'').split(' ')[0])}</div>
+   <div class="k inv-k">${a._sale&&!c?'Send it':`Send it to ${esc((nameOf(a)||'').split(' ')[0])}`}</div>
    <div class="share-g">
     <a class="shb press" href="https://wa.me/${c&&c.phone?waNum(c.phone):''}?text=${t}" target="_blank" rel="noopener">${IC.wa}<span>WhatsApp</span></a>
     <a class="shb press" href="sms:${c&&c.phone?'+'+waNum(c.phone):''}?&body=${t}">${IC.chat}<span>Text message</span></a>
@@ -1397,9 +1432,15 @@ function rsvInfo(r){const x=ST(r.sid);if(!x)return ['','This product was deleted
   if(need&&after<=min)return ['warn',`${t} · ${amtFmt(after,u)} left after this. It goes on your shopping list.`];
   return ['',`${t}${need?` · ${amtFmt(after,u)} left after this`:''}`]}
 function rsvRow(r,i){const x=ST(r.sid);const {u}=unitOf(x||{}),[cls,info]=rsvInfo(r);
-  return `<div class="rrow rise" data-ri="${i}">${x?stIcon(x):'<span class="sw ic-sw">?</span>'}<div class="rmain"><b>${esc(x?x.name:'Deleted product')}</b><small class="rinfo ${cls}">${info}</small></div>
+  return `<div class="rrow rise" data-ri="${i}">${x?stIcon(x):'<span class="sw ic-sw">?</span>'}<div class="rmain"><b>${esc(x?x.name:'Deleted product')}</b><small class="rinfo ${cls}">${info}</small>${x&&u==='pcs'?`<button type="button" class="link sm rsz-b press" data-rsize="${i}">Count in ml or g · set the size</button><div class="rsz" hidden><span class="flabel">Size of one ${esc(x.name)}</span><div class="rsz-in"><input type="number" inputmode="decimal" step="any" min="0" placeholder="250" data-rsizen="${i}" aria-label="Size of one"><div class="chips rsz-u"><button type="button" class="chip on" data-rsizeu="ml">ml</button><button type="button" class="chip" data-rsizeu="g">g</button></div><button type="button" class="btn ink sm press" data-rsizeok="${i}">Save</button></div></div>`:''}</div>
    <label class="ramt"><input type="number" inputmode="decimal" step="any" min="0" data-ramt="${i}" value="${esc(r.amt)}" placeholder="0" aria-label="Amount of ${esc(x?x.name:'')}"><span>${u}</span></label>
    <button type="button" class="rx press" data-rx="${i}" aria-label="Remove">${IC.close}</button></div>`}
+async function setSizeFromRow(i){const r=RS.list[i],x=r&&ST(r.sid);if(!x)return;const row=$(`.rrow[data-ri="${i}"]`),n=+($('[data-rsizen]',row)||{}).value,u=($('[data-rsizeu].on',row)||{}).dataset?.rsizeu||'ml';
+  if(!(n>0)){toast('Write the size of one, for example 250');$('[data-rsizen]',row)?.focus();return}
+  x.size=`${n} ${u}`;x.updated=TODAY;await DB.put('stock',{...x});await logStock(x,`Size set to ${n} ${u}`);
+  RS.list.forEach(y=>{if(y.sid===x.id&&y.amt!==''&&y.amt!=null)y.amt=Math.round(+y.amt*n*100)/100});
+  let kc=0;KITS.forEach(k=>k.items.forEach(it=>{if(it.sid===x.id){it.amt=Math.round(+it.amt*n*100)/100;kc++}}));if(kc)await saveKits();
+  drawRsv();toast(`${x.name} · counted in ${u} now`)}
 function drawRsv(){const box=$('#rsv');if(!box)return;box.innerHTML=`${RS.list.map(rsvRow).join('')}
   <div class="rsearch" hidden><label class="search glass">${IC.search}<input id="rq" type="search" placeholder="Search your stock: 7-1, developer…" autocomplete="off" aria-label="Search your stock"></label><div id="rres"></div></div>
   ${RS.mode!=='kit'&&KITS.length?`<div class="rkits"><span class="flabel">Add a kit</span>${KITS.map(k=>`<button type="button" class="chip press" data-rkit="${k.id}">${IC.plus}<span>${esc(k.name)}</span></button>`).join('')}</div>`:''}
@@ -1926,7 +1967,7 @@ function saleSheet(id){const s=SALES.find(x=>x.id===id);if(!s)return;
   openSheet(`<div class="sheet-head"><div><div class="eyebrow">${esc(s.no)} · ${longD(s.date)}${s.time?' · '+s.time:''}</div><h2>Shop sale</h2></div><button class="close" data-close aria-label="Close">${IC.close}</button></div>
    <div class="sheet-scroll ad">${s.clientId&&C(s.clientId)?`<button class="ad-client press" data-client="${s.clientId}">${avatar(C(s.clientId))}<span class="cmain"><span class="cname">${esc(s.clientName)}</span><span class="csub">Open her profile</span></span></button>`:`<p class="muted">${esc(s.clientName||'Walk-in client')}</p>`}
    <div class="ad-box">${s.lines.map(l=>`<div class="sp-tot"><span>${esc(l.name)} · ${qfmt(l.qty)} × ${money2(l.price)}</span><b>${money2(l.qty*l.price)}</b></div>`).join('')}${s.discount?`<div class="sp-tot"><span>Discount</span><b>−${money2(s.discount)}</b></div>`:''}<div class="sp-tot grand"><span>Paid · ${esc(s.payment)}</span><b>${money2(s.total)}</b></div>${s.note?`<p class="muted">${esc(s.note)}</p>`:''}</div>
-   <button class="btn gold press wide-btn" data-saleprint="${s.id}">${IC.print}<span>Print receipt</span></button>
+   <button class="btn gold press wide-btn" data-salercpt="${s.id}">${IC.receipt}<span>Receipt · view, print or send</span></button>
    <button class="del press" data-saledel="${s.id}">${IC.trash}<span>Delete sale (puts the products back in stock)</span></button></div>`,{label:'Shop sale',wide:true})}
 function printSale(id){const s=SALES.find(x=>x.id===id);if(!s)return;const f=document.createElement('iframe');f.style.cssText='position:fixed;width:0;height:0;border:0';document.body.appendChild(f);
   const row=(a,b,bold)=>`<tr${bold?' style="font-weight:700;border-top:1px solid #c9a24b"':''}><td>${a}</td><td style="text-align:right">${b}</td></tr>`;

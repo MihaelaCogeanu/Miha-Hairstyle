@@ -1440,6 +1440,7 @@ async function setSizeFromRow(i){const r=RS.list[i],x=r&&ST(r.sid);if(!x)return;
   x.size=`${n} ${u}`;x.updated=TODAY;await DB.put('stock',{...x});await logStock(x,`Size set to ${n} ${u}`);
   RS.list.forEach(y=>{if(y.sid===x.id&&y.amt!==''&&y.amt!=null)y.amt=Math.round(+y.amt*n*100)/100});
   let kc=0;KITS.forEach(k=>k.items.forEach(it=>{if(it.sid===x.id){it.amt=Math.round(+it.amt*n*100)/100;kc++}}));if(kc)await saveKits();
+  for(const ap of APPTS){let ch=false;for(const f of ['reserve','used','lastUsed'])(ap[f]||[]).forEach(y=>{if(y.sid===x.id&&y.amt!==''&&y.amt!=null){y.amt=Math.round(+y.amt*n*100)/100;ch=true}});if(ch)await DB.put('appts',ap)}
   drawRsv();toast(`${x.name} · counted in ${u} now`)}
 function drawRsv(){const box=$('#rsv');if(!box)return;box.innerHTML=`${RS.list.map(rsvRow).join('')}
   <div class="rsearch" hidden><label class="search glass">${IC.search}<input id="rq" type="search" placeholder="Search your stock: 7-1, developer…" autocomplete="off" aria-label="Search your stock"></label><div id="rres"></div></div>

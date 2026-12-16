@@ -1155,3 +1155,5 @@ html{overflow-x:clip}body{overflow-x:clip;max-width:100%}
 .shrow .cname,.alrow .cname{white-space:normal;overflow-wrap:anywhere;line-height:1.25}
 .shrow .csub{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3;margin-top:2px}
 @media (max-width:480px){.shrow{gap:8px 10px;flex-wrap:wrap}.shrow .sw{width:34px;height:34px;flex-shrink:0}.shrow .cmain{flex:1 1 calc(100% - 100px)}.shrow .qty.sm{margin-left:auto}}
+
+.ph-add.busy{border-style:solid;cursor:default}.ph-spin{width:20px;height:20px;border-radius:50%;border:2.5px solid rgba(var(--g1),.3);border-top-color:var(--gold-3);animation:phspin .8s linear infinite}@keyframes phspin{to{transform:rotate(360deg)}}

@@ -584,7 +584,7 @@ document.addEventListener('click',async e=>{
   const ea=t.closest('[data-edit-appt]');if(ea)return apptForm(ea.dataset.editAppt);
   const ca=t.closest('[data-cancel-appt]');if(ca){const a=A(ca.dataset.cancelAppt);if(a.status==='done'&&!await ask('Undo the check-out?','The products used go back to stock and the payment is removed.','Undo check-out',true))return;if(await ask('Cancel this appointment?',`${esc(nameOf(a))} · ${dayWord(a.date)} ${tplain(a.start)}. It stays in her history as cancelled.`,'Cancel appointment',true,'Keep it')){if(a.status==='done')await undoDone(a);a.status='cancelled';await putAppt(a,'Appointment cancelled');closeSheet()}return}
   const da=t.closest('[data-del-appt]');if(da){const a=A(da.dataset.delAppt);if(await ask('Delete this appointment?','It will be erased with its formula and photos. This can’t be undone.','Delete',true)){await DB.del('appts',a.id);await loadAppts();toast('Appointment deleted');closeSheet();refresh()}return}
-  const ap=t.closest('[data-addph]');if(ap){const [aid,kind]=ap.dataset.addph.split('|');const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=async()=>{if(!i.files[0])return;const a=A(aid);try{const data=await readVisitPhoto(i.files[0]);a.photos=(a.photos||[]).filter(p=>p.kind!==kind);a.photos.push({id:uid(),kind,data});await putAppt(a,phName(kind)+' photo saved');apptSheet(aid);setTimeout(()=>$('.ad .ph5')?.scrollIntoView({block:'center'}),450)}catch{toast('Could not read that photo')}};i.click();return}
+  const ap=t.closest('[data-addph]');if(ap){if(ap.classList.contains('busy'))return;const [aid,kind]=ap.dataset.addph.split('|');pickVisitPhoto(aid,kind);return}
   const ss=t.closest('[data-setst]');if(ss){const [aid,st]=ss.dataset.setst.split('|'),a=A(aid);if(a.status===st)return;
     if(a.status==='done'){if(!await ask('Undo the check-out?',`The products used go back to stock and the payment${a.tip?' and tip':''} (${money2((+a.price||0)+(+a.tip||0))}) are removed from your money.`,'Undo check-out',true))return;await undoDone(a)}
     if(st==='done'){if(!['booked','confirmed'].includes(a.status)){a.status='booked';await putAppt(a)}apptSheet(aid);setTimeout(()=>$('[data-checkout]')?.click(),80);return}
@@ -779,7 +779,7 @@ function listView(past){
 
 /* ---------- details panel ---------- */
 function apptSheet(id){const a=A(id);if(!a)return;const c=C(a.clientId),past=a.date<TODAY||(a.date===TODAY&&a.start<=nowMin());
-  const slot=([k,l])=>{const p=(a.photos||[]).find(x=>x.kind===k);return `<div class="slot"><div class="slot-n">${l}</div>${p?`<button class="ph-t press" data-lb="${a.id}|${p.id}"><img src="${p.data}" alt="${l}"></button>`:`<button class="ph-add press" data-addph="${a.id}|${k}" aria-label="Add ${l} photo">${IC.camera}</button>`}</div>`};
+  const slot=([k,l])=>{const p=(a.photos||[]).find(x=>x.kind===k);return `<div class="slot"><div class="slot-n">${l}</div>${p?`<button class="ph-t press" data-lb="${a.id}|${p.id}"><img src="${p.data}" alt="${l}"></button>`:(PHBUSY.has(a.id+'|'+k)?`<button class="ph-add press busy" data-addph="${a.id}|${k}" aria-label="Adding ${l} photo"><i class="ph-spin"></i><span>Adding…</span></button>`:`<button class="ph-add press" data-addph="${a.id}|${k}" aria-label="Add ${l} photo">${IC.camera}</button>`)}</div>`};
   openSheet(`<div class="sheet-head"><div><div class="eyebrow">${dayWord(a.date)}${Math.abs(Math.round((dOf(a.date)-today)/864e5))>1?'':' · '+dOf(a.date).toLocaleDateString('en-CA',{month:'short',day:'numeric'})}</div><h2>${tplain(a.start)} – ${tplain(endOf(a))}</h2></div><button class="close" data-close aria-label="Close">${IC.close}</button></div>
   <div class="sheet-scroll ad">
    <button class="ad-client press" data-client="${a.clientId}">${avatar(c,'lg')}<span class="cmain"><span class="cname">${esc(nameOf(a))}</span><span class="csub">${c&&c.phone?esc(phoneFmt(c.phone))+' · ':''}<span class="nm-go">Open her profile</span></span></span><span class="cchev">${IC.next}</span></button>
@@ -907,6 +907,17 @@ async function undoDone(a){for(const r of a.used||[]){const x=ST(r.sid);if(!x)co
   if((a.used||[]).length)a.lastUsed=a.used;a.used=[];a.tip='';a.payment='';a.status='booked'}
 async function putAppt(a,msg){await DB.put('appts',a);await loadAppts();if(msg)toast(msg);refresh()}
 function refresh(){({home,clients:clientsPage,client:profilePage,appts:apptsPage,leads:leadsPage,services:servicesPage,settings:settingsPage,history:histPage,reports:reportsPage,display:displayPage,backup:backupPage,security:securityPage,online:onlinePage,stock:stockPage,shop:shopPage,money:moneyPage,sell:sellPage,catalog:catalogPage}[R.view]||home)()}
+/* before/after photos: the input stays in the page until the pick arrives (iPhone can drop it otherwise); saves wait in line so none is lost */
+const PHBUSY=new Set();let PHQ=Promise.resolve();
+function phSlotBusy(aid,kind,on){const k=aid+'|'+kind;on?PHBUSY.add(k):PHBUSY.delete(k);const b=$(`[data-addph="${k}"]`);if(b){b.classList.toggle('busy',on);b.innerHTML=on?'<i class="ph-spin"></i><span>Adding…</span>':IC.camera}}
+function pickVisitPhoto(aid,kind){const i=document.createElement('input');i.type='file';i.accept='image/*';i.style.cssText='position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';document.body.appendChild(i);
+  const gone=()=>setTimeout(()=>i.remove(),1000);i.addEventListener('cancel',gone);
+  i.onchange=()=>{const f=i.files&&i.files[0];gone();if(!f)return;phSlotBusy(aid,kind,true);
+    const dataP=readVisitPhoto(f);
+    PHQ=PHQ.then(async()=>{try{const data=await dataP,a=A(aid);if(!a)return;a.photos=(a.photos||[]).filter(p=>p.kind!==kind);a.photos.push({id:uid(),kind,data});PHBUSY.delete(aid+'|'+kind);await putAppt(a,phName(kind)+' photo saved');
+      if($(`.ad [data-addph^="${aid}|"],.ad [data-lb^="${aid}|"]`)){const sc=$('.sheet-scroll.ad'),y=sc?sc.scrollTop:0;apptSheet(aid);const s2=$('.sheet-scroll.ad');if(s2)s2.scrollTop=y}}
+     catch{phSlotBusy(aid,kind,false);toast('Could not read that photo · try again')}})};
+  i.click()}
 function readVisitPhoto(file){return new Promise((ok,no)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,1400/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.85))};img.onerror=()=>{URL.revokeObjectURL(u);no()};img.src=u})}
 function lightbox(aid,pid){const a=A(aid),p=(a.photos||[]).find(x=>x.id===pid);if(!p)return;const w=document.createElement('div');w.className='lb';

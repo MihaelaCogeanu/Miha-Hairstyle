@@ -448,6 +448,7 @@ document.addEventListener('click',async e=>{
   if(t.closest('[data-bkrestore]'))return pickRestore(false);
   const pwb=t.closest('[data-pw]');if(pwb)return pwSheet(pwb.dataset.pw);
   if(t.closest('[data-locknow]'))return showLock();
+  const rkd=t.closest('[data-rkd]');if(rkd)return rkDetail(rkd.dataset.rkd);
   const rt=t.closest('[data-rtab]');if(rt){RP.tab=rt.dataset.rtab;RP.n=80;drawReport();scrollTo({top:0,behavior:'smooth'});$(`[data-rtab="${RP.tab}"]`,$('#r-t'))?.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'});return}
   const rpe=t.closest('[data-rper]');if(rpe){RP.per[RP.tab]=rpe.dataset.rper;RP.n=80;drawReport();return}
   const rfc=t.closest('[data-rf]');if(rfc){const [key,v,multi]=rfc.dataset.rf.split('|'),[tb,fk]=key.split('.'),F=RP.f[tb];if(multi==='1'){const a=F[fk];F[fk]=a.includes(v)?a.filter(x=>x!==v):[...a,v]}else F[fk]=v;RP.n=80;drawReport();return}
@@ -646,6 +647,12 @@ document.addEventListener('input',e=>{
   if(e.target.name==='phone'&&e.target.closest('#cf')){const d=digits(e.target.value),id=$('.sheet').dataset.cid,dup=d.length>=7&&CLIENTS.find(c=>c.id!==id&&digits(c.phone).slice(-10)===d.slice(-10));$('#dup').innerHTML=dup?`This number is already saved for <b>${esc(dup.name)}</b>`:''}
 });
 document.addEventListener('focusin',e=>{if(e.target.id==='gs-q'&&e.target.value.trim())showGs()});
+/* iPhone keyboard: lift the open panel above the keyboard so its buttons stay reachable while typing */
+(()=>{const vv=window.visualViewport;if(!vv)return;const de=document.documentElement;
+  const fit=()=>{const k=Math.round(innerHeight-vv.height-vv.offsetTop),on=k>80&&innerWidth<760;de.style.setProperty('--kb',(on?k:0)+'px');de.style.setProperty('--vvh',Math.round(vv.height)+'px');
+    const was=de.classList.contains('kb-open');de.classList.toggle('kb-open',on);
+    if(on){const f=document.activeElement,sc=f&&f.closest&&f.closest('.sheet .sheet-scroll');if(sc){const r=f.getBoundingClientRect(),b=sc.getBoundingClientRect();if(r.bottom>b.bottom-16||r.top<b.top+8)sc.scrollTop+=r.top-b.top-b.height/2+r.height/2}}};
+  vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit);document.addEventListener('focusin',()=>setTimeout(fit,350));document.addEventListener('focusout',()=>setTimeout(fit,350))})();
 document.addEventListener('focusout',e=>{if(e.target.name==='phone'&&e.target.closest('#cf'))e.target.value=phoneFmt(e.target.value)});
 document.addEventListener('change',async e=>{
   if(e.target.matches&&e.target.matches('[data-idle]')){const l=getLock();l.idle=+e.target.value;localStorage.setItem('miha-lock',JSON.stringify(l));toast(l.idle?`Locks after ${l.idle} min without use`:'Won’t lock by itself');return}
@@ -1539,7 +1546,45 @@ const svcRev=a=>{const l=a.services||[];if(!l.length)return {};if(a.prices&&Obje
 const lastVisit=id=>APPTS.filter(a=>a.clientId===id&&a.status==='done').map(a=>a.date).sort().pop()||'';
 function delta(cur,prev,money=true,good='up'){if(!prev&&!cur)return '';if(!prev)return `<small class="dl up">new</small>`;const p=Math.round((cur-prev)/Math.abs(prev)*100);if(!p)return `<small class="dl">same as before</small>`;
   const isGood=good==='up'?p>0:p<0;return `<small class="dl ${isGood?'up':'down'}">${p>0?'▲':'▼'} ${Math.abs(p)}% vs before</small>`}
-const kpi=(k,v,sub='',cls='')=>`<div class="glass rk ${cls}"><span class="k">${k}</span><b>${v}</b>${sub}</div>`;
+const RKD={'Total sales':'sales','Profit':'profit','Services profit':'svc','Shop profit':'shop','Stock value now':'stock','Appointments done':'done','Average per visit':'avg','New clients':'newc','Shop sales':'shopsales','Cancelled / no-show':'cancel','Wasted':'waste','Expenses':'exp'};
+const kpi=(k,v,sub='',cls='')=>{const d=RP.tab==='overview'&&RKD[k];return d?`<button class="glass rk rk-go press ${cls}" data-rkd="${d}" aria-label="See the details of ${k}"><span class="k">${k}</span><b>${v}</b>${sub}<i class="rk-chev">${IC.next}</i></button>`:`<div class="glass rk ${cls}"><span class="k">${k}</span><b>${v}</b>${sub}</div>`};
+/* tap a card on Overview: see every line that makes up the number */
+function rkDetail(key){const R=perRange(rPer()),inR=d=>d>=R[0]&&d<=R[1],PR=profitIn(inR);
+  const per=R[0]===R[1]?longD(R[0]):`${shortD(R[0])}${R[0].slice(0,4)!==R[1].slice(0,4)?' '+R[0].slice(0,4):''} – ${shortD(R[1])} ${R[1].slice(0,4)}`;
+  const row=(open,t,sub,v,cls='')=>`<button class="crow press hrow" data-hopen="${open}"><span class="cmain"><span class="cname">${esc(t)}</span><span class="csub">${sub}</span></span><b class="mv ${cls}">${v}</b></button>`;
+  const pc=n=>n>=0?'plus':'';
+  const byD=(a,b)=>b.date.localeCompare(a.date)||((b.start||0)-(a.start||0));
+  const done=APPTS.filter(a=>a.status==='done'&&inR(a.date)).sort(byD),sl=SALES.filter(x=>inR(x.date)).sort(byD);
+  const paid=a=>(+a.price||0)+(+a.tip||0),sCost=x=>(x.lines||[]).reduce((t,l)=>t+(+l.cost||0)*(+l.qty||0),0);
+  const aTitle=a=>`${nameOf(a)} · ${(a.services||[]).join(', ')}`;
+  const aProf=a=>{const p=paid(a),u=useCost(a);return row('appt|'+a.id,aTitle(a),`${shortD(a.date)} · ${p?'paid '+money2(p):'<b class="rkd-free">Free</b>'}${a.tip?' (tip '+money2(+a.tip)+')':''} − products ${money2(u)}`,money2(p-u),pc(p-u))};
+  const aPaid=a=>row('appt|'+a.id,aTitle(a),`${shortD(a.date)} · ${tplain(a.start)}${paid(a)?'':' · <b class="rkd-free">Free</b>'}`,money2(paid(a)),paid(a)?'plus':'soft');
+  const sName=x=>`${x.no||'Sale'} · ${x.clientName||(C(x.clientId)||{}).name||'Walk-in client'}`,sWhat=x=>esc((x.lines||[]).map(l=>l.name+(+l.qty!==1?' × '+qfmt(l.qty):'')).join(', '));
+  const sProf=x=>{const c=sCost(x),p=(+x.total||0)-c;return row('sale|'+x.id,sName(x),`${shortD(x.date)} · ${sWhat(x)} · sold ${money2(+x.total||0)} − cost ${money2(c)}`,money2(p),pc(p))};
+  const sPaid=x=>row('sale|'+x.id,sName(x),`${shortD(x.date)} · ${sWhat(x)}`,money2(+x.total||0),'plus');
+  const exps=EXPS.filter(x=>inR(x.date)).sort(byD),wst=WASTE.filter(x=>inR(x.date)).sort(byD);
+  const eRow=x=>row('exp|'+x.id,x.item||x.note||x.cat||'Expense',`${shortD(x.date)} · ${esc(x.cat||'Other')}${x.supplier?' · '+esc(x.supplier):''}`,money2(-(+x.amount||0)));
+  const wRow=x=>row('waste|'+x.id,x.name||'Product',`${shortD(x.date)} · ${esc(amtFmt(x.amt,x.unit))} · ${esc(x.reason||'Other')}`,money2(-(+x.value||0)));
+  const sec=(t,list,tot)=>`<div class="rkd-sec"><div class="rkd-h"><span>${t}</span>${tot!=null?`<b>${tot}</b>`:''}</div>${list.length?list.join(''):'<p class="muted rempty">Nothing in these dates.</p>'}</div>`;
+  let title='',big='',note='',body='';
+  if(key==='profit'){title='Profit';big=money2(PR.profit);note='Appointments + shop − expenses − wasted';
+    body=sec('Appointments',done.map(aProf),money2(PR.svcP))+sec('Shop sales',sl.map(sProf),money2(PR.shopP))+(exps.length?sec('Expenses',exps.map(eRow),money2(-PR.other)):'')+(wst.length?sec('Wasted',wst.map(wRow),money2(-PR.waste)):'')}
+  else if(key==='svc'){title='Services profit';big=money2(PR.svcP);note='What she paid − the products you used';body=sec('Each appointment',done.map(aProf))}
+  else if(key==='shop'){title='Shop profit';big=money2(PR.shopP);note='What you sold − what the products cost you';body=sec('Each sale',sl.map(sProf))}
+  else if(key==='sales'){title='Total sales';big=money2(PR.sales);note='Everything clients paid, tips included';body=sec('Appointments',done.map(aPaid),money2(PR.services+PR.tips))+sec('Shop sales',sl.map(sPaid),money2(PR.shop))}
+  else if(key==='shopsales'){title='Shop sales';big=money2(PR.shop);body=sec('Each sale',sl.map(sPaid))}
+  else if(key==='done'||key==='avg'){const I=PR.sales;title=key==='avg'?'Average per visit':'Appointments done';big=key==='avg'?money2(done.length?I/done.length:0):String(done.length);note=key==='avg'?`${money2(I)} in sales ÷ ${done.length} appointment${done.length===1?'':'s'}`:'';body=sec('Each appointment',done.map(aPaid))}
+  else if(key==='newc'){const l=CLIENTS.filter(x=>x.createdAt&&inR(String(x.createdAt).slice(0,10))).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));title='New clients';big=String(l.length);
+    body=sec('Added in these dates',l.map(x=>`<button class="crow press hrow" data-hopen="client|${x.id}">${avatar(x,'sm')}<span class="cmain"><span class="cname">${esc(x.name)}</span><span class="csub">Added ${shortD(String(x.createdAt).slice(0,10))}${x.phone?' · '+esc(phoneFmt(x.phone)):''}</span></span><i class="pchev">${IC.next}</i></button>`))}
+  else if(key==='cancel'){const l=APPTS.filter(a=>inR(a.date)&&(a.status==='cancelled'||a.status==='noshow')).sort(byD);title='Cancelled / no-show';big=String(l.length);
+    body=sec('Each one',l.map(a=>row('appt|'+a.id,aTitle(a),`${shortD(a.date)} · ${tplain(a.start)}`,STATUS[a.status],'soft')))}
+  else if(key==='waste'){title='Wasted';big=money2(PR.waste);note='What the thrown-away product cost you';body=sec('Each one',wst.map(wRow))}
+  else if(key==='exp'){title='Expenses';big=money2(PR.other);note='Rent, tools and other costs (stock bills are not in here)';body=sec('Each one',exps.map(eRow))}
+  else if(key==='stock'){const l=STOCK.filter(x=>(+x.qty||0)*(+x.cost||0)>0).sort((a,b)=>b.qty*b.cost-a.qty*a.cost);title='Stock value now';big=money2(stockValue());note='What your products on the shelf cost you, today';
+    body=sec('Each product',l.map(x=>row('stock|'+x.id,x.name,`${qfmt(x.qty)} in stock × ${money2(+x.cost||0)}`,money2(x.qty*x.cost),'soft')))}
+  openSheet(`<div class="sheet-head"><div><div class="eyebrow">${key==='stock'?'Today':per}</div><h2>${title}</h2></div><button class="close" data-close aria-label="Close">${IC.close}</button></div>
+   <div class="sheet-scroll rkd"><div class="rkd-big"><b>${big}</b>${note?`<span>${note}</span>`:''}</div>${body}</div>`,{label:title})}
+
 function vbars(bk,series,fmt=money){const max=Math.max(1,...bk.flatMap((_,i)=>series.map(s=>s.v[i]||0)));const showL=bk.length<=14?1:Math.ceil(bk.length/10);
   return `<div class="rchart"><div class="rc-legend">${series.map(s=>`<span><i style="background:${s.c}"></i>${s.n}</span>`).join('')}</div><div class="rc-cols">${bk.map((b,i)=>`<div class="rc-col" data-l="${b.a===b.b?b.a:b.a+' to '+b.b}" data-v="${series.map(s=>Math.round((s.v[i]||0)*100)/100).join('|')}" title="${esc(b.l)}: ${series.map(s=>s.n+' '+fmt(s.v[i]||0)).join(' · ')}"><div class="rc-bars">${series.map(s=>`<span style="height:${Math.max((s.v[i]||0)?3:0,(s.v[i]||0)/max*100)}%;background:${s.c}"></span>`).join('')}</div><em>${i%showL===0?esc(b.l):''}</em></div>`).join('')}</div></div>`}
 function hbars(rows,fmt=money,empty='Nothing for this period.'){if(!rows.length)return `<p class="muted rempty">${empty}</p>`;const max=Math.max(1,...rows.map(r=>r.v));

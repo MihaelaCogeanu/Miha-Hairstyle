@@ -1157,3 +1157,16 @@ html{overflow-x:clip}body{overflow-x:clip;max-width:100%}
 @media (max-width:480px){.shrow{gap:8px 10px;flex-wrap:wrap}.shrow .sw{width:34px;height:34px;flex-shrink:0}.shrow .cmain{flex:1 1 calc(100% - 100px)}.shrow .qty.sm{margin-left:auto}}
 
 .ph-add.busy{border-style:solid;cursor:default}.ph-spin{width:20px;height:20px;border-radius:50%;border:2.5px solid rgba(var(--g1),.3);border-top-color:var(--gold-3);animation:phspin .8s linear infinite}@keyframes phspin{to{transform:rotate(360deg)}}
+
+.rk-go{position:relative;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.rk-chev{position:absolute;right:10px;bottom:11px;width:16px;height:16px;color:var(--ink-mute);opacity:.6}.rk-chev svg{width:16px;height:16px}
+.rkd{padding-bottom:24px}.rkd-big{padding:4px 4px 14px;display:flex;flex-direction:column;gap:4px}.rkd-big b{font:500 34px/1.1 var(--display);font-variant-numeric:lining-nums tabular-nums}.rkd-big span{font-size:13px;color:var(--ink-mute)}
+.rkd-sec{margin-bottom:14px}.rkd-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:8px 4px 6px;border-bottom:1px solid var(--line,rgba(0,0,0,.08));margin-bottom:4px}.rkd-h span{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-mute);font-weight:500}.rkd-h b{font-variant-numeric:tabular-nums;font-weight:600}
+.rkd .crow .csub{white-space:normal;line-height:1.35}.rkd .crow .cname{white-space:normal;overflow-wrap:anywhere}.rkd .crow .mv{flex-shrink:0;align-self:center}.rkd-free{color:var(--gold-3);font-weight:600}
+
+/* keyboard open on a phone: panel sits right on top of the keyboard and scrolls inside */
+@media (max-width:759px){html.kb-open .sheet{bottom:var(--kb,0px);max-height:calc(var(--vvh,100vh) - 10px);padding-bottom:0;transition:transform .55s var(--spring),bottom .2s ease,max-height .2s ease}
+ html.kb-open .sheet-scroll{padding-bottom:16px}}
+/* number boxes with a unit inside: glow the whole box, not a ring around just the number */
+.ramt input:focus-visible,.sp-in input:focus-visible,.bnum input:focus-visible,.cs-p input:focus-visible{outline:none}
+.ramt:focus-within,.sp-in:focus-within,.bnum:focus-within,.cs-p:focus-within{border-color:rgba(var(--g1),.75);box-shadow:0 0 0 3px rgba(var(--g1),.18)}
